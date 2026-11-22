@@ -2021,3 +2021,18 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .lo-sw i { width: 12px; height: 26px; border-radius: 6px; }
 .lo-sw.bright { background: #6b3ff0; } .lo-sw.bright i:nth-child(1) { background: #c8f53a; } .lo-sw.bright i:nth-child(2) { background: #fad12b; } .lo-sw.bright i:nth-child(3) { background: #ff5fae; }
 .lo-sw.calm { background: #f7f3ea; box-shadow: inset 0 0 0 1px #e2d9c6; } .lo-sw.calm i:nth-child(1) { background: #0a7559; } .lo-sw.calm i:nth-child(2) { background: #d4ecdf; } .lo-sw.calm i:nth-child(3) { background: #ffffff; }
+
+/* «Поделиться TanWin»: окно с хадисом и картинкой, карточка на итоге этапа */
+.share-view { display: grid; gap: 14px; justify-items: center; text-align: center; }
+.share-view h3 { margin: 0; }
+.share-quote { margin: 0; padding: 14px 16px; background: var(--card-3); border-radius: 18px; font-weight: 800; }
+.share-quote cite, .share-invite cite { display: block; margin-top: 6px; font-style: normal; font-weight: 500; font-size: .86rem; color: var(--ink-2); }
+.share-call { margin: 0; }
+.share-img { width: min(100%, 320px); height: auto; aspect-ratio: 4 / 5; border-radius: 16px; border: 3px solid var(--edge); background: var(--card-3); }
+.share-invite { display: grid; gap: 12px; padding: 16px; background: var(--card-3); color: var(--ink); border-radius: 20px; text-align: center; } /* цвет задан здесь: на итоге урока текст вокруг светлый, на сиреневой подложке его не видно */
+.share-invite p { margin: 0; font-weight: 800; }
+.share-img[data-format="story"], .share-img:not([data-format]) { width: min(100%, 250px); aspect-ratio: 9 / 16; }
+.share-card { display: grid; gap: 12px; margin-top: 16px; }
+.share-card > div { display: grid; gap: 2px; }
+.share-letter .share-quote { font-size: .95rem; }
+.share-view .btn { min-height: 46px; } /* запас: при крупном тексте высота округлялась до 43,9 */
