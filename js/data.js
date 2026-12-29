@@ -15,6 +15,9 @@ async function json(url) {
   return p;
 }
 
+/** Первый заход: суры, которые открыли раньше, чем заработал service worker, просим ещё раз: он сохранит их для чтения без интернета. */
+export const keepLoaded = () => { for (const url of cache.keys()) if (url.startsWith("data/q/")) fetch(new URL(url, ROOT)).catch(() => {}); };
+
 // Коды признаков: см. tools/qdata/build.mjs (FEAT)
 export const LEVEL_ORDER = ["fatha", "kasra", "damma", "tanween", "madd", "sukun", "shadda", "full"];
 let BANK = null;

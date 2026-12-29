@@ -312,7 +312,8 @@ G.readWord = (o) => {
 function similarWords(w, pool, n) {
   const L = new Set([...w.skel]);
   const sc = (x) => [...x.skel].filter((c) => L.has(c)).length - Math.abs(x.len - w.len) * 1.5;
-  return pool.filter((x) => x !== w && x.skel !== w.skel && x.tr !== w.tr).map((x) => [sc(x) + Math.random(), x]).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
+  return pool.filter((x) => x !== w && x.skel !== w.skel && x.tr !== w.tr).map((x) => [sc(x) + Math.random(), x]).sort((a, b) => b[0] - a[0]).map((x) => x[1])
+    .filter((x, i, all) => i < 40 && all.findIndex((y) => y.tr === x.tr) === i).slice(0, n); // مِمَّا и مِّمَّا звучат одинаково: в вариантах одно из них
 }
 // Последнюю огласовку не меняем: в записи слова из конца аята чтец её не произносит (вакф), и на слух варианты не различить.
 function mutateAr(d) {
@@ -336,7 +337,7 @@ G.listenWord = (o) => {
     preloadWord(w.a);
     const sim = similarWords(w, o.words ? words({ level: w.L, maxLen: 7 }) : pool, 3);
     const mut = mutateAr(w.d);
-    const opts = [arOpt(w.d, true), ...(mut ? [arOpt(mut, false)] : []), ...sim.slice(0, mut ? 2 : 3).map((x) => arOpt(x.d, false))];
+    const opts = [arOpt(w.d, true), ...(mut ? [arOpt(mut, false)] : []), ...sim.filter((x) => !mut || x.tr !== translit(mut)).slice(0, mut ? 2 : 3).map((x) => arOpt(x.d, false))];
     return withOpts({ kind: "listenWord", key: "W:" + (o.level || w.L), word: w, layout: "list-ar",
       play: () => playWord(w.a),
       prompt: () => promptText("Какое слово прочитал чтец?", "Можно слушать сколько угодно раз."),

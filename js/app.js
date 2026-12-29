@@ -2,7 +2,7 @@
 import { inTelegram, initTelegram, tgColors, addToHome } from "./tg.js"; // первым: убирает данные Telegram из адреса до первого экрана
 import { h, $, icon, toast, modal, checkShaping, queueFit, AR_FONTS, arFont } from "./ui.js";
 import { store, streakNow, levelInfo, todayXp, protectStorage, onStorageFail } from "./store.js";
-import { loadBank, loadSurahs } from "./data.js";
+import { loadBank, loadSurahs, keepLoaded } from "./data.js";
 import { stop, onFail } from "./audio.js";
 import { checkBadges, courseProgress, nextTarget, lessonById } from "./path.js";
 import { APP_VERSION } from "./version.js";
@@ -364,7 +364,7 @@ function registerSW() {
   // пришедшее в первую открытую страницу, не перезапускало её, и старый код работал с файлами новой версии (разбор 2026-10-25)
   let controlled = !!navigator.serviceWorker.controller, reloaded = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (!controlled) { controlled = true; loadData(); } // первый заход: банк слов уже в памяти service worker, знакомство берёт его оттуда без второго скачивания
+    if (!controlled) { controlled = true; loadData(); keepLoaded(); } // первый заход: банк слов уже в памяти service worker, знакомство берёт его оттуда без второго скачивания
     else if (!reloaded) { reloaded = true; location.reload(); }
   });
   // приложение часто не закрывают, а сворачивают: тогда браузер сам новую версию не ищет. Ищем при возврате на экран

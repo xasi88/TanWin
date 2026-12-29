@@ -45,12 +45,16 @@ function append(el, kids) {
   }
 }
 
+// Лям, хамза и алиф: ٱلۡـَٔاخِرَةِ «аль-аахира». В мусхафе Мадины хамза стоит между лям и алифом без чёрточки. Шрифт «Мадина» рисует это
+// по записи أٓ (так пишет Комплекс короля Фахда). Данные хранят обычную запись: её понимают и другие шрифты, и транскрипция.
+const mushafForm = (t) => (arFont() === "hafs" ? t.replace(/(\u0644[\u064E\u0650\u06E1]?)\u0640\u0654\u064E\u0627/g, "$1\u0623\u0653") : t);
+
 /** Арабский текст. Разметка таджвида [код…] раскрашивается, если colors=true. */
 export function ar(text, { cls = "", colors = true, tag = "span", size } = {}) {
   if (loneYa(text)) cls = `${cls} ya-dots`.trim(); // буква Йа одна: с точками (см. loneYa)
   const el = h(`${tag}.ar`, { dir: "rtl", lang: "ar", class: cls, style: size ? { "--s": size } : null });
   // «Кружок, не читается» (U+06DF): в шрифте «Мадина» этого знака нет, тот же кружок в нём, U+0652.
-  text = text.replace(/\u06DF/g, "\u0652");
+  text = mushafForm(text.replace(/\u06DF/g, "\u0652"));
   // Знак без буквы (в объяснениях) ставим на чёрточку-татвиль, чтобы он не «падал» на строку
   if (text.length === 1 && isMarkCh(text)) text = "ـ" + text;
   if (text.includes("[")) arParts(el, parseMarkup(text).map(([t, code]) => [t, code && colors ? `tj r-${code}` : ""]));
@@ -64,7 +68,7 @@ export function arParts(el, parts) {
   // границу двух текстовых узлов: «ٱلرَّحِيمِ» без цвета рассыпался на «الرحى م» (снимок с iPhone, 2026-10-31)
   const runs = [];
   for (const [t0, c] of splitShaping ? glue(parts) : parts) {
-    const t = t0.replace(/۟/g, "ْ"), last = runs[runs.length - 1];
+    const t = mushafForm(t0.replace(/۟/g, "ْ")), last = runs[runs.length - 1];
     if (last && last[1] === c) last[0] += t; else runs.push([t, c]);
   }
   for (const [t, c] of runs) el.append(c ? h("span", { class: c }, t) : t);

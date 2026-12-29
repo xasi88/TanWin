@@ -3,6 +3,7 @@
 import { h, ar, icon, tr, modal, toast, plural, rich, sizeButton, keep, confetti } from "../ui.js";
 import { g } from "../speech.js";
 import { loadSurahs, loadSurah, surahMeta, wordKey, RECITERS, reciterOf } from "../data.js";
+import { ROOT } from "../env.js";
 import { RULES, LEGEND, plain, rulesIn } from "../rules.js";
 import { translit, stripStops } from "../arabic.js";
 import { playWord, playAyah, stop, onPlay, playingId } from "../audio.js";
@@ -882,8 +883,8 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   const head = h("div.focus-head", null, jm.el, menu);
   // при открытии: только текст (quiet); панели появляются по нажатию на экран
   const root = h("div.focus", { class: `kind-${kind} quiet` }, prog, head, scroller, wheel.el, bar);
-  new ResizeObserver(() => root.style.setProperty("--head-h", head.offsetHeight + "px")).observe(head); // колесо страниц начинается под меню
-  new ResizeObserver(() => root.style.setProperty("--juz-h", jm.el.offsetHeight + "px")).observe(jm.el); // текст начинается под шапкой, даже когда крупная подпись в две строки
+  new ResizeObserver(() => wheel.el.style.setProperty("--head-h", head.offsetHeight + "px")).observe(head); // колесо страниц начинается под меню
+  new ResizeObserver(() => scroller.style.setProperty("--juz-h", jm.el.offsetHeight + "px")).observe(jm.el); // текст начинается под шапкой, даже когда крупная подпись в две строки
   // панели показывает и прячет только нажатие на экран: открылись, остаются, пока не нажмёшь ещё раз.
   // Карточка слова, чтец по номеру аята, колесо страниц и автопрокрутка сами панели не открывают.
   const reveal = () => { if (root.isConnected) fillMenu(); root.classList.remove("quiet"); };
@@ -1081,6 +1082,8 @@ async function cacheSurah(n, data) {
   const urls = data.v.map((_, i) => rec.url(n, i + 1));
   data.v.forEach((v, ai) => v[0].forEach((_, wi) => urls.push(`https://audio.qurancdn.com/wbw/${wordKey(n, ai + 1, wi + 1)}.mp3`)));
   const c = await caches.open("tanwin-audio");
+  // текст суры: её могли открыть ещё до того, как заработал офлайн-режим, тогда на устройстве его нет
+  if (navigator.serviceWorker?.controller) await fetch(new URL(`data/q/${String(n).padStart(3, "0")}.json`, ROOT)).catch(() => {});
   let ok = 0;
   toast(`Скачиваю аудио суры: 0 из ${urls.length}…`, 60000);
   for (let i = 0; i < urls.length; i += 6) {

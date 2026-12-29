@@ -74,4 +74,4 @@ export function PracticeRoute(kind) {
   playLesson(root, { id: null, title: d.title, steps, onExit: (res) => { go("/review"); if (res) setTimeout(() => celebrate(res.events), 400); } });
   return root;
 }
-export { LEVEL_RU };
+export { LEVEL_RU, DRILLS }; // DRILLS: для tools/audit/exercise-check.mjs

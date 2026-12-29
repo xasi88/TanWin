@@ -1898,6 +1898,7 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .focus .focus-juz, .focus .focus-juz:has(.goal-strip:not([hidden])) { background: var(--bg) radial-gradient(var(--bg-2) 2.2px, transparent 2.8px) 0 0 / 22px 22px;
   -webkit-mask-image: linear-gradient(#000 calc(100% - 10px), transparent); mask-image: linear-gradient(#000 calc(100% - 10px), transparent); }
 .focus.quiet .focus-juz { opacity: 1; }
+@property --juz-h { syntax: "<length>"; inherits: false; initial-value: 0px; } /* не наследуется: иначе стили пересчитывались у каждого слова суры */
 .focus-scroll { padding-top: max(calc(64px + env(safe-area-inset-top)), var(--juz-h, 0px)); }
 .focus:has(.focus-mode) .focus-scroll { padding-top: max(calc(86px + env(safe-area-inset-top)), var(--juz-h, 0px)); }
 .focus:has(.goal-strip:not([hidden])) .focus-scroll { padding-top: max(calc(92px + env(safe-area-inset-top)), var(--juz-h, 0px)); }

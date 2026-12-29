@@ -101,7 +101,7 @@ const HAMZA = /[ءأإؤئ]/;
 const withMarks = (s, i) => { let j = i + 1; while (j < s.length && isMarkCh(s[j])) j++; return j; };
 // Первая буква начиная с i: огласовки, татвиль и скобки разметки пропускаются
 function letterAt(s, i) {
-  while (i < s.length && (isMarkCh(s[i]) || s[i] === "ـ" || s[i] === "‌" || s[i] === "]" || (s[i] === "[" && /[a-zA-Z]/.test(s[i + 1] || "")))) i += s[i] === "[" ? 2 : 1;
+  while (i < s.length && (isMarkCh(s[i]) || s[i] === "ـ" || s[i] === "‌" || s[i] === "۩" || s[i] === "]" || (s[i] === "[" && /[a-zA-Z]/.test(s[i + 1] || "")))) i += s[i] === "[" ? 2 : 1;
   return i < s.length ? i : -1;
 }
 // Буква со своими знаками в первом слове строки p (разметка уже снята): «[Cش]َرِّ»

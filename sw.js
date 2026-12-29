@@ -1,5 +1,5 @@
 // Service worker TanWin: офлайн-режим. Список файлов и версия обновляются командой: node tools/build.mjs
-const VERSION = "613d16feda";
+const VERSION = "73c1a96f54";
 const CORE = `tanwin-core-${VERSION}`;
 const AUDIO = "tanwin-audio";
 const SOUND = "tanwin-sound"; // звук этапов, скачанный заранее (js/sound.js): сам не удаляется
@@ -236,6 +236,88 @@ const FILES = [
   "manifest.webmanifest",
 ];
 /*END*/
+// Остальные суры заранее не качаем: они сохраняются при первом открытии. Число у суры: отпечаток её файла (первые знаки SHA-1),
+// по нему новая версия узнаёт, изменился ли текст суры, которая уже сохранена у ученика (keepSurahs).
+/*SURAHS*/
+const SURAHS = {
+  "data/q/002.json": "1b8dbf7987",
+  "data/q/003.json": "95ad40b028",
+  "data/q/004.json": "2f94fad193",
+  "data/q/005.json": "16a8db14ae",
+  "data/q/006.json": "f33c79d8ea",
+  "data/q/007.json": "261a51705e",
+  "data/q/008.json": "e17edc3985",
+  "data/q/009.json": "01956a4283",
+  "data/q/010.json": "29712e419c",
+  "data/q/011.json": "7477a71cc8",
+  "data/q/012.json": "a6523b3224",
+  "data/q/013.json": "9edd9abbaa",
+  "data/q/014.json": "64782ac19c",
+  "data/q/015.json": "693d81a5ed",
+  "data/q/016.json": "dad54e5f9e",
+  "data/q/017.json": "f490afaafe",
+  "data/q/018.json": "4db051d0e1",
+  "data/q/019.json": "58fd0f76ee",
+  "data/q/020.json": "141b14d243",
+  "data/q/021.json": "7468a0acca",
+  "data/q/022.json": "53556b2773",
+  "data/q/023.json": "6e2b268c83",
+  "data/q/024.json": "3c4955e55c",
+  "data/q/025.json": "fb81e1e62a",
+  "data/q/026.json": "375ce64341",
+  "data/q/027.json": "4cd3895494",
+  "data/q/028.json": "2da26cc9c2",
+  "data/q/029.json": "b1b3d1f1d6",
+  "data/q/030.json": "3b0b5eda0f",
+  "data/q/031.json": "a9842c43ce",
+  "data/q/032.json": "14cc434b58",
+  "data/q/033.json": "aac5a68fea",
+  "data/q/034.json": "a6ff75890a",
+  "data/q/035.json": "d0cc8f8a11",
+  "data/q/036.json": "2acd12c85f",
+  "data/q/037.json": "e4a6cf0a52",
+  "data/q/038.json": "806291e5b6",
+  "data/q/039.json": "78e83ab7c5",
+  "data/q/040.json": "c0c1521168",
+  "data/q/041.json": "d709c46c60",
+  "data/q/042.json": "98341b76c1",
+  "data/q/043.json": "c82c230822",
+  "data/q/044.json": "f573bedd22",
+  "data/q/045.json": "feb0551b5d",
+  "data/q/046.json": "fbd7c555d5",
+  "data/q/047.json": "0753050160",
+  "data/q/048.json": "ee3382ccf8",
+  "data/q/049.json": "501008d8b1",
+  "data/q/050.json": "e66b0a94fb",
+  "data/q/051.json": "89ab424c5c",
+  "data/q/052.json": "8fabb4d167",
+  "data/q/053.json": "017ac1a08c",
+  "data/q/054.json": "9531fb9d50",
+  "data/q/055.json": "d17569e613",
+  "data/q/056.json": "73c973df64",
+  "data/q/057.json": "82b559d4cd",
+  "data/q/058.json": "d05a25d36e",
+  "data/q/059.json": "f9e4538aea",
+  "data/q/060.json": "cffb0b95be",
+  "data/q/061.json": "e36ddbc718",
+  "data/q/062.json": "097ea6ba76",
+  "data/q/063.json": "30269ad1b1",
+  "data/q/064.json": "3af5362b9f",
+  "data/q/065.json": "2f59c3e189",
+  "data/q/066.json": "3eb843971e",
+  "data/q/067.json": "36526ad81f",
+  "data/q/068.json": "7014362ba0",
+  "data/q/069.json": "ed182b135f",
+  "data/q/070.json": "e328e054ce",
+  "data/q/071.json": "c4512f1f45",
+  "data/q/072.json": "1b0b6fc921",
+  "data/q/073.json": "b7c6e9676c",
+  "data/q/074.json": "35e9917f66",
+  "data/q/075.json": "6c21942e47",
+  "data/q/076.json": "9ea799abb5",
+  "data/q/077.json": "43da81feaa",
+};
+/*END-SURAHS*/
 const AUDIO_HOSTS = ["audio.qurancdn.com", "everyayah.com", "verses.quran.com", "mirrors.quranicaudio.com"];
 const WORDS_HOST = "audio.qurancdn.com"; // записи слов: сохраняются сами при первом прослушивании
 const WORDS_LIMIT = 150 * 1024 * 1024; // предел для них. Суры, скачанные кнопкой, в предел не входят и не удаляются
@@ -262,6 +344,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CORE);
     for (let i = 0; i < FILES.length; i += 8) await Promise.all(FILES.slice(i, i + 8).map((f) => grab(c, f)));
+    await keepSurahs(c);
     await keepFonts(c).catch(() => {});
     // приложение нигде не открыто (открыта только страница для поисковиков или вообще ничего): прерывать нечего, включаемся сразу
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -287,6 +370,27 @@ async function keepFonts(c) {
       if (f.startsWith("fonts/") && !FILES.includes(f) && !(await c.match(r))) await c.put(r, await old.match(r));
     }
   }
+}
+
+// Суры, которые ученик уже открывал или скачал, остаются на устройстве и в новой версии (до 3.3.1 обновление их стирало, и без интернета
+// сура не открывалась). Текст не изменился: переносим копию без скачивания. Изменился: качаем заново. Не скачался: новая версия
+// не ставится и попробует позже, а старая работает дальше, целиком.
+async function keepSurahs(c) {
+  const mine = new Map();
+  for (const k of await caches.keys()) {
+    if (!k.startsWith("tanwin-core-") || k === CORE) continue;
+    const old = await caches.open(k);
+    for (const r of await old.keys()) {
+      const f = new URL(r.url).pathname.slice(ROOT.length);
+      if (SURAHS[f]) mine.set(f, await old.match(r));
+    }
+  }
+  const list = [...mine];
+  for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map(async ([f, res]) => {
+    const sum = await crypto.subtle.digest("SHA-1", await res.clone().arrayBuffer()).catch(() => null);
+    const hex = sum && [...new Uint8Array(sum)].map((x) => x.toString(16).padStart(2, "0")).join("");
+    return hex?.startsWith(SURAHS[f]) ? c.put(f, res) : grab(c, f);
+  }));
 }
 
 // Записи слов копятся без конца: сверх предела удаляем самые старые (ключи кэша идут в порядке сохранения).
@@ -372,9 +476,10 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(caches.match(url.origin + url.pathname).then((hit) => (hit ? rangeResponse(req, hit) : fetch(req))));
     return;
   }
-  // Данные и шрифты: сначала кэш
+  // Данные и шрифты: сначала кэш. Чего в нём нет, берём с сервера (no-cache: браузер спрашивает, не изменился ли файл),
+  // а не из памяти браузера: там мог остаться текст суры прошлой версии
   if (/\/(data|fonts|icons)\//.test(url.pathname)) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CORE).then((c) => c.put(req, cp)); } return r; })));
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req.url, { cache: "no-cache" }).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CORE).then((c) => c.put(req, cp)); } return r; })));
     return;
   }
   // Отдельного приложения «Мой Коран» больше нет (было в 1.22.0-1.22.1): его адрес открывает раздел «Мой Коран» в TanWin

@@ -23,7 +23,7 @@ const isMark = (c) => (c >= "ً" && c <= "ٟ") || c === "ٰ" || (c >= "ۖ" && c 
 // Поэтому ث и س пишутся одинаково «с», ذ и ز: «з»; ص ض ظ отличает от них гласная: «со», «до», «зо».
 export const CONS = {
   "ء": "ʼ", "أ": "ʼ", "إ": "ʼ", "ؤ": "ʼ", "ئ": "ʼ", "آ": "ʼ",
-  "ب": "б", "ٮ": "б", "ت": "т", "ث": "с", "ج": "дж", "ح": "хь", "خ": "х", "د": "д", "ذ": "з",
+  "ب": "б", "ت": "т", "ث": "с", "ج": "дж", "ح": "хь", "خ": "х", "د": "д", "ذ": "з",
   "ر": "р", "ز": "з", "س": "с", "ش": "ш", "ص": "с", "ض": "д", "ط": "тӀ", "ظ": "з",
   "ع": "Ӏ", "غ": "гӀ", "ف": "ф", "ق": "къ", "ك": "к", "ل": "л", "م": "м", "ن": "н", "ه": "хӀ",
   "و": "в", "ي": "й", "ى": "й", "ة": "т",
@@ -40,8 +40,9 @@ export const syllRu = (b, v) => (HAMZAS.has(b) ? "" : CONS[b] ?? "") + vowelRu(b
 const GEM = { "дж": "д", "хь": "х", "хӀ": "х", "тӀ": "т", "гӀ": "г", "къ": "к" };
 const HAMZAS = new Set(["ء", "أ", "إ", "ؤ", "ئ", "آ"]);
 // Какой букве алфавита соответствует символ (для статистики «какие буквы в слове»)
-export const BASE_LETTER = { "أ": "ء", "إ": "ء", "ؤ": "ء", "ئ": "ء", "آ": "ء", "ٱ": "ا", "ى": "ا", "ة": "ت", "ٮ": "ب" };
+export const BASE_LETTER = { "أ": "ء", "إ": "ء", "ؤ": "ء", "ئ": "ء", "آ": "ء", "ٱ": "ا", "ى": "ا", "ة": "ت" };
 
+const HAMZA_SEAT = { "ى": "ئ", "ي": "ئ", "و": "ؤ" };
 /** Разбивает слово на кластеры {b: буква, m: строка знаков}. Татвиль с надстрочным алифом/хамзой становится отдельным «носителем». */
 export function clusters(word) {
   const out = [];
@@ -53,7 +54,9 @@ export function clusters(word) {
     }
     if (isMark(ch)) {
       if (!out.length) out.push({ b: "", m: "" });
-      out[out.length - 1].m += ch;
+      const last = out[out.length - 1];
+      // хамза под строкой: تِلۡقَآىِٕ, ٱللُّؤۡلُوِٕ, та же буква, что ئِ и ؤِ (читается хамза, а не «й» и «в»)
+      if (ch === M.HAMZA_B && HAMZA_SEAT[last.b]) last.b = HAMZA_SEAT[last.b]; else last.m += ch;
     } else out.push({ b: ch, m: "" });
   }
   return out;
@@ -81,6 +84,7 @@ export function analyze(word) {
     const v = shortV(c);
     vowel[i] = v;
     if (has(c, M.ZERO, M.ZERO_OVAL)) { role[i] = "silent"; f.add("silent"); letters.add(BASE_LETTER[b] || b); continue; }
+    if (b === " ") { role[i] = "space"; prevV = ""; continue; } // два слова с одной записью чтеца: بَعۡدَ مَا (8:6), إِلۡ يَاسِينَ (37:130)
     if (b === M.TATWEEL || b === "") {
       role[i] = "carrier";
       if (has(c, M.HAMZA_A, M.HAMZA_B)) { role[i] = "consonant"; f.add("hamza"); letters.add("ء"); }
@@ -139,8 +143,10 @@ export function translit(word) {
     const r = role[i];
     const b = c.b;
     if (r === "silent") continue;
+    if (r === "space") { out += " "; continue; }
     if (r === "carrier") {
       if (has(c, M.DAGGER, M.MADDAH)) out = lengthen(out, "a");
+      if (has(c, "\u06E8")) out += "н"; // маленькая нун: نُـۨجِى (21:88)
       continue;
     }
     if (r === "wasl") {
@@ -163,6 +169,8 @@ export function translit(word) {
     out += cons;
     if (isTanween(c)) { out += vowelRu(b, vv) + "н"; continue; }
     if (vv) out += vowelRu(b, vv);
+    if (has(c, "\u06EA")) out += "е"; // имала: مَجۡر۪ىٰهَا (11:41), единственная у Хафса
+    if (has(c, M.HAMZA_A) && !HAMZAS.has(b) && b !== M.TATWEEL && b !== "") { out += "ʼ"; continue; } // хамза без своей буквы: فَٱدَّٰرَٰٔۡتُمۡ (2:72)
     if (has(c, M.DAGGER)) out = lengthen(out, "a");
     if (has(c, M.SMALL_WAW)) out = lengthen(out, "u");
     if (has(c, M.SMALL_YA, M.SMALL_YA2)) out = lengthen(out, "i");
@@ -172,7 +180,7 @@ export function translit(word) {
   if (allah) out = out.replace(/(.?)лла+хӀ/, (m, p) => p + (p === "и" ? "ллаахӀ" : "ллоохӀ"));
   return out;
 }
-const lastVowel = (s) => { const m = s.match(/[аиуоы]$/); return m ? m[0] : ""; };
+const lastVowel = (s) => { const m = s.match(/[аиуоые]$/); return m ? m[0] : ""; };
 function lengthen(s, v) {
   const lv = lastVowel(s);
   if (lv && lv.repeat(2) === s.slice(-2)) return s; // уже долгая

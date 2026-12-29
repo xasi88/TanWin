@@ -136,14 +136,29 @@
   <div id="toast" role="status" aria-live="polite"></div>
   <div id="modal-root"></div>
   <noscript><p style="padding:24px;font-family:sans-serif">Для работы TanWin нужен JavaScript.</p></noscript>
-  <script type="module" src="js/app.js"></script>
   <script>
-    // приложение не запустилось за 15 секунд (оборвалась загрузка, мешает или нужен VPN): показываем, что делать, а не пустой экран.
+    // Приложение не запустилось: показываем, что делать, а не пустой экран.
     // Запустилось (js/app.js ставит twStarted): молчим: медленную загрузку данных оно объясняет само
-    setTimeout(function () {
+    function twFailed() {
       var v = document.getElementById("view");
-      if (v && !window.twStarted && (!v.firstChild || v.querySelector(".boot-about"))) v.innerHTML = '<div style="padding:48px 24px;text-align:center;font-family:sans-serif"><p style="font-size:1.1rem">TanWin пока не загрузился. Проверьте интернет.</p><p style="max-width:30rem;margin:12px auto;line-height:1.5">Если у вас включён VPN, попробуйте его выключить. Если выключен, попробуйте включить: иногда сайт не открывается именно из-за этого.</p><button onclick="location.reload()" style="margin-top:12px;padding:14px 28px;border:0;border-radius:14px;background:#12a37f;color:#fff;font-size:1rem;font-weight:700">Попробовать ещё раз</button></div>';
-    }, 15000);
+      if (v && !window.twStarted && (!v.firstChild || v.querySelector(".boot-about"))) v.innerHTML = '<div style="padding:48px 24px;text-align:center;font-family:sans-serif"><p style="font-size:1.1rem">TanWin пока не загрузился. Проверьте интернет.</p><p style="max-width:30rem;margin:12px auto;line-height:1.5">Если у вас включён VPN, попробуйте его выключить. Если выключен, попробуйте включить: иногда сайт не открывается именно из-за этого.</p><button onclick="twAgain()" style="margin-top:12px;padding:14px 28px;border:0;border-radius:14px;background:#12a37f;color:#fff;font-size:1rem;font-weight:700">Попробовать ещё раз</button></div>';
+    }
+    // Открыть заново. Сначала скачиваем файлы программы, потом перезагружаем: Safari помнит, что файл не дошёл,
+    // и после простой перезагрузки даже не спрашивает его снова (кнопка срабатывала только со второго раза)
+    function twAgain() {
+      var go = function () { location.reload(); };
+      setTimeout(go, 8000);
+      Promise.all([].map.call(document.querySelectorAll('link[rel="modulepreload"], script[type="module"]'), function (x) { return fetch(x.href || x.src).catch(function () {}); })).then(go);
+    }
+    // Не дошёл один из файлов (слабая связь): один раз пробуем ещё раз сами, пришедшие файлы браузер возьмёт из своей памяти.
+    // Не вышло снова: сразу надпись. Отметка о повторе живёт 30 секунд, поэтому страница не перезагружается по кругу
+    function twRetry() {
+      var last = 0;
+      try { last = +sessionStorage.getItem("tanwin.retry") || 0; sessionStorage.setItem("tanwin.retry", Date.now()); } catch (e) { last = Date.now(); }
+      if (Date.now() - last > 30000) setTimeout(twAgain, 1000); else twFailed();
+    }
+    setTimeout(twFailed, 15000); // за 15 секунд ничего не пришло: мешает или нужен VPN
   </script>
+  <script type="module" src="js/app.js" onerror="twRetry()"></script>
 </body>
 </html>
