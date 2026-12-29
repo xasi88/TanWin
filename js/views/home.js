@@ -2,10 +2,8 @@
 import { h, ar, icon, ring, modal, plural, mixed, keep, closeX } from "../ui.js";
 import { UNITS, SURAH_PATH, SURAH_UNIT, lessonById } from "../course.js";
 import { store, streakNow, levelInfo, dayGoal, todayDone, srsDue, lessonDone, surahDone, backupDue, backupLater } from "../store.js";
-import { saveProgressFile } from "./more.js";
 import { lessonUnlocked, surahUnlocked, surahsOpen, unitProgress, nextTarget, courseProgress, allOpen, lastOpen, setLastOpen } from "../path.js";
 import { surahMeta } from "../data.js";
-import { playLesson } from "../lesson.js";
 import { go, celebrate, installApp, updateState, onUpdateState, applyNow, checkUpdate } from "../app.js";
 import { soundRow } from "../sound.js";
 import { isInstalled, onInstallChange } from "../install.js";
@@ -65,6 +63,8 @@ function continueCard() {
 // 3.0 (решение автора 2026-10-25): новичок сразу видит «Путь» и меню. Сверху карточка: что есть в приложении,
 // подсказки по экрану по кнопке «Показать, где что» и выбор: знакомство, первый урок или проверка уровня.
 // Раньше знакомство открывалось само, и многие уходили, не увидев приложения. Карточка уходит после выбора.
+// 3.4.0 (разбор 2026-12-29): сначала большая кнопка «Начать первый урок», она видна на телефоне без прокрутки; список разделов
+// ниже. До этого список стоял первым, выбор лежал за краем экрана, и 54 % новичков уходили, ничего не нажав.
 const SECTIONS = [
   ["path", "Путь", "14 этапов по порядку: буквы, огласовки, слова, таджвид, суры"],
   ["repeat", "Практика", "повторение трудного и тренировки"],
@@ -85,18 +85,18 @@ function welcomeCard() {
     }
     go(path);
   };
-  const opt = (g, t, s, choice, path) => h("button.start-opt", { type: "button", onclick: () => pick(choice, path) }, h("span.so-g", null, typeof g === "string" ? ar(g) : g), h("div", null, h("b", null, t), h("small", null, s)), icon("right"));
+  const opt = (g, t, s, choice, path) => h("button.start-opt", { type: "button", onclick: () => pick(choice, path) }, h("span.so-g", null, g), h("div", null, h("b", null, t), h("small", null, s)), icon("right"));
   return h("section.card.welcome-card", null,
     h("span.hero-kicker", null, "Добро пожаловать"),
-    h("h2", null, "Ассаляму алейкум! Это TanWin"),
+    h("h2", null, "Ассаляму алейкум! Это\u00a0TanWin"),
     h("p.wc-lead", null, "Здесь вы научитесь читать Коран: от первой буквы до сур. Бесплатно, по 10 минут в день."),
-    h("ul.wc-list", null, ...SECTIONS.map(([ic, t, s]) => h("li", null, h("span.wc-ic", null, icon(ic, { size: 20, sw: 2.2 })), h("span", null, h("b", null, t), ": ", s)))),
-    h("button.btn.secondary.wide.wc-tour", { type: "button", onclick: () => startTour(pathTour()) }, icon("info", { size: 18 }), "Показать, где что"),
-    h("b.wc-ask", null, "С чего начнём?"),
+    h("button.btn.primary.big.wide.wc-start", { type: "button", onclick: () => pick("первый урок", "/learn/1.1") }, "Начать первый урок", icon("right", { size: 20 })),
     h("div.start-opts", null,
-      opt(icon("play", { size: 26 }), "Начать со знакомства", "Короткий фильм: как устроено письмо и весь путь", "знакомство", "/welcome"),
-      opt("بَ", "Сразу первый урок", "Урок 1.1: как читается Коран", "первый урок", "/learn/1.1"),
-      opt("ٱ", "Я уже учился", "Проверю уровень и продолжу с нужного этапа", "проверка", "/welcome/level")));
+      opt(icon("play", { size: 22 }), "Знакомство", "Короткий фильм", "знакомство", "/welcome"),
+      opt(icon("check", { size: 22, sw: 3 }), "Я уже учился", "Проверить уровень", "проверка", "/welcome/level")),
+    h("b.wc-ask", null, "Что есть в приложении"),
+    h("ul.wc-list", null, ...SECTIONS.map(([ic, t, s]) => h("li", null, h("span.wc-ic", null, icon(ic, { size: 20, sw: 2.2 })), h("span", null, h("b", null, t), ": ", s)))),
+    h("button.btn.secondary.wide.wc-tour", { type: "button", onclick: () => startTour(pathTour()) }, icon("info", { size: 18 }), "Показать, где что"));
 }
 
 /** Подсказки по экрану: где настройки, счётчики, весь курс и что в каждом разделе меню. */
@@ -116,13 +116,15 @@ function pathTour() {
 /** Раз в неделю: «сохраните копию прогресса»: на случай очистки данных браузера или смены телефона. */
 function backupCard() {
   if (!backupDue()) return null;
+  const more = import("./more.js"); // заранее: «Поделиться» на телефоне открывается только сразу после нажатия
+  more.catch(() => {});
   const card = h("div.card.backup-card", null,
     h("span.rc-ic", null, icon("down", { size: 24 })),
     h("div", null,
       h("b", null, "Сохраните копию прогресса"),
       h("div.muted", null, "Прогресс хранится только на этом устройстве. Файл-копия вернёт его, если данные браузера сотрутся или вы смените телефон."),
       h("div.row.gap.wrap", null,
-        h("button.btn.primary.small-btn", { type: "button", onclick: async () => { await saveProgressFile(); if (!backupDue()) card.remove(); } }, icon("down", { size: 16 }), "Сохранить файл"),
+        h("button.btn.primary.small-btn", { type: "button", onclick: async () => { await (await more).saveProgressFile(); if (!backupDue()) card.remove(); } }, icon("down", { size: 16 }), "Сохранить файл"),
         h("button.btn.ghost.small-btn", { type: "button", onclick: () => { backupLater(); card.remove(); } }, "Через неделю"))),
     closeX(() => { backupLater(); card.remove(); }, "Напомнить через неделю"));
   return card;
@@ -383,7 +385,7 @@ export function HomeView() {
         h("header.home-head", null,
           h("div.hh-row", null, h("h1", null, greeting()), h("a.hh-gear", { href: "#/settings", "aria-label": "Настройки" }, icon("gear", { size: 24 }))),
           h("p.home-line", null, homeLine()),
-          statsBar()),
+          store.get().profile.onboarded ? statsBar() : null), // новичку три нуля ни к чему: место отдано кнопке первого урока
         updPlaque(),
         welcomeCard() || continueCard(),
         reviewCard(),
@@ -419,13 +421,20 @@ export function LessonRoute(id) {
   if (!lessonUnlocked(id) && !l.test) { go("/"); return root; }
   setLastOpen({ t: "lesson", id });
   pickedUnit = undefined; // после урока «Путь» открывает его этап
+  root.append(h("div.lesson-loading", null, h("div.spinner"), h("p", null, "Готовим урок…")));
+  // Программа урока приходит отдельно от «Пути» (3.4.0): первый экран открывается быстрее. app.js заранее берёт её в фоне (warm).
   // кино-режим (ветка kino): у урока есть фильм-версия, её шаги вместо шагов курса
-  import("../kino/lessons.js").catch(() => ({ KINO: {} })).then(({ KINO }) => playLesson(root, {
+  Promise.all([import("../lesson.js"), import("../kino/lessons.js").catch(() => ({ KINO: {} }))]).then(([{ playLesson }, { KINO }]) => location.hash === `#/learn/${id}` && playLesson(root, {
     id, title: l.title, steps: KINO[id]?.steps || l.steps, isTest: !!l.test, lesson: l,
     onExit: (res) => {
       go("/");
       if (res) setTimeout(() => celebrate(res.events), 400);
     },
-  }));
+  })).catch((e) => {
+    console.error(e);
+    root.replaceChildren(h("div.page", null, h("div.card", null, h("h2", null, "Урок не загрузился"),
+      h("p", null, "Проверьте интернет и попробуйте ещё раз. Не помогло? Включите или выключите VPN."),
+      h("button.btn.primary", { type: "button", onclick: () => (window.twAgain || (() => location.reload()))() }, "Попробовать ещё раз"))));
+  });
   return root;
 }

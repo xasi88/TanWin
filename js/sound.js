@@ -65,10 +65,12 @@ const addBytes = (n) => { try { localStorage.setItem(BYTES, String(bytes() + n))
 /** Сколько места занимает скачанный звук, МБ. */
 export const savedMb = () => Math.round(bytes() / 1048576);
 
-export async function loadPacks() {
-  if (packs) return packs;
-  try { packs = await (await fetch(new URL("data/sounds.json", ROOT))).json(); } catch { packs = { units: {} }; }
-  return packs;
+let packsP = null; // «Путь» спрашивает список сразу для 14 этапов: до 3.4.0 каждый скачивал его заново
+export function loadPacks() {
+  return packsP ||= (async () => {
+    try { packs = await (await fetch(new URL("data/sounds.json", ROOT))).json(); } catch { packs = { units: {} }; }
+    return packs;
+  })();
 }
 
 /** Звук этапа: ключи записей. Этап 14 (суры): следующие три суры пути, аяты голосом выбранного чтеца и все слова. */

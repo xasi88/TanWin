@@ -5,7 +5,8 @@ import { RECITERS, reciterOf } from "../data.js";
 import { go, installApp, checkUpdate } from "../app.js";
 import { isInstalled, isStandalone, onInstallChange, whereIcon } from "../install.js";
 import { canFullscreen, wantFullscreen, setFullscreen } from "../fullscreen.js";
-import { APP_VERSION, CHANGELOG, CONTACT } from "../version.js";
+import { APP_VERSION, CONTACT } from "../version.js";
+import { CHANGELOG } from "../changelog.js";
 import { feedbackButton, openFeedback } from "../feedback.js";
 import { track, metrikaAvailable } from "../usage.js";
 import { tourLater } from "../tour.js";
@@ -209,7 +210,7 @@ export function SettingsView() {
         h("button.btn.secondary", { type: "button", onclick: () => fileIn.click() }, icon("up", { size: 18 }), "Загрузить"), fileIn),
       undo ? h("div.set-row.undo-row", null, h("div", null, h("span.set-label", null, "Вернуть прежний прогресс?"), h("small.muted", null, `Прогресс до загрузки файла или привязки Telegram, ${dateRu(undo.at)}`)), h("button.btn.secondary", { type: "button", onclick: undoImport }, icon("repeat", { size: 18 }), "Вернуть как было")) : null,
       brokenRow,
-      metrikaAvailable() ? h("div.set-sep", null, toggle("Анонимная статистика", "analytics", "Показывает автору, сколько людей учится и где трудно. Через Яндекс.Метрику и PostHog уходят открытые экраны, пройденные уроки и то, кто учится: ученик или ученица. Имя не передаётся.")) : null,
+      metrikaAvailable() ? h("div.set-sep", null, toggle("Анонимная статистика", "analytics", "Показывает автору, сколько людей учится и где трудно. Через Яндекс.Метрику и PostHog уходят открытые экраны, шаги и пройденные уроки и то, кто учится: ученик или ученица. Имя не передаётся.")) : null,
       h("a.link", { href: "privacy/" }, "Конфиденциальность: что хранится и что передаётся"),
       h("div.set-sep", null,
         h("button.btn.danger", { type: "button", onclick: async () => { if (await confirmBox("Сбросить весь прогресс?", "Это нельзя отменить. Сначала можно сохранить прогресс в файл.", "Сбросить", "Отмена")) { store.reset(); go("/welcome"); } } }, icon("trash", { size: 18 }), "Сбросить прогресс"))),

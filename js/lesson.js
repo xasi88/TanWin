@@ -344,7 +344,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
     const st = stepForKey(key);
     try { if (st) (await build(st, { letters: st.letters })).forEach((q) => screens.push({ type: "q", q })); } catch {}
   }
-  const usedWarm = screens.length > 0;
+  const warmN = screens.length, usedWarm = warmN > 0;
   const warmLabel = usedWarm ? weakSpots(warm.keys) : "";
   for (const st of steps) {
     if (st.t === "ex") (await build(st, { id: lesson?.id, letters: st.letters || lesson?.letters })).forEach((q) => screens.push({ type: "q", q }));
@@ -367,6 +367,16 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
   const t0 = Date.now();
   if (id && !isTest && !isSurah) track("lesson_started", { Урок: `${id}. ${title}` });
   else if (id && isTest) track("test_started", { Проверка: `${id}. ${title}` }); // иначе проверки не видны в «открыли урок»
+  // Где новичок бросает первые уроки (3.4.0): каждый новый шаг этапов 1 и 2 при первом прохождении отмечается один раз, без имён.
+  // Разминка и повтор ошибок не считаются: номер шага у всех значит одно и то же место урока.
+  const counting = !!id && !isTest && !isSurah && lesson?.unit <= 2 && !lessonDone(id);
+  let far = "";
+  const mark = (beat = 0) => {
+    const s = screens[idx], n = String(idx - warmN + 1).padStart(2, "0"), at = `${n}.${String(beat).padStart(2, "0")}`;
+    if (!counting || !s || idx < warmN || s.q?._retry || at <= far) return;
+    far = at;
+    track("lesson_step", { Шаг: `${id}: ${n} ${s.type === "q" ? "вопрос" : beat ? `фильм, такт ${beat}` : "карточка"}` });
+  };
   const mistakes = [];
   const voice = lessonVoice({ id, isTest, isSurah, title });
   const tutorNote = () => h("p.tutor-note", null, icon("sparkle", { size: 16 }), h("span", null, mixed(voice.intro({ warm: warmLabel }))));
@@ -398,6 +408,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
     if (idx === 0 || await (await import("./ui.js")).confirmBox("Выйти из урока?", "Прогресс этого урока не сохранится.", "Выйти", "Остаться")) { stop(); onExit?.(null); }
   });
   const stage = h("div.lp-stage");
+  stage.addEventListener("kf:beat", (e) => mark(e.detail));
   const sheet = h("div.lp-sheet");
   // первый урок (или проверку) сразу после знакомства можно не проходить: «Пропустить» ведёт на главную, уроки при этом не открываются.
   // Кнопка стоит в верхней панели на месте счётчика нура: нур всё равно виден на итоге урока.
@@ -465,6 +476,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
     const needsNext = !["read", "speak"].includes(s.type) && !(s.type === "custom" && s.st.selfNext);
     const skip = s.type === "speak" ? h("div.step-skip", null, skipBtn(() => go(), { label: "Пропустить запись голоса" })) : null;
     stage.replaceChildren(h("div.lp-content", null, skip, idx === 0 ? tutorNote() : null, guideNote(s), body, needsNext ? h("div.lp-actions", null, nextBtn(idx === 0 ? "Начнём" : "Далее")) : null));
+    mark();
     // звук сразу: название буквы, три слога или первый пример сложения (а не слово, начинающееся с буквы)
     const here = idx;
     const auto = (fn, ms) => setTimeout(() => stage.isConnected && idx === here && fn(), ms);
@@ -535,6 +547,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
       content.append(grid);
     }
     stage.replaceChildren(content);
+    mark();
   }
 
   function finish() {

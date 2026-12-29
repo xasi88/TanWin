@@ -1,6 +1,7 @@
 // «Версии»: история изменений приложения.
 import { h, icon, mixed } from "../ui.js";
-import { APP_VERSION, CHANGELOG } from "../version.js";
+import { APP_VERSION } from "../version.js";
+import { CHANGELOG } from "../changelog.js";
 import { devBanner } from "../feedback.js";
 import { checkUpdate } from "../app.js";
 

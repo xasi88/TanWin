@@ -1,5 +1,5 @@
 // Service worker TanWin: офлайн-режим. Список файлов и версия обновляются командой: node tools/build.mjs
-const VERSION = "73c1a96f54";
+const VERSION = "21c843e3da";
 const CORE = `tanwin-core-${VERSION}`;
 const AUDIO = "tanwin-audio";
 const SOUND = "tanwin-sound"; // звук этапов, скачанный заранее (js/sound.js): сам не удаляется
@@ -183,6 +183,7 @@ const FILES = [
   "js/app.js",
   "js/arabic.js",
   "js/audio.js",
+  "js/changelog.js",
   "js/cloud.js",
   "js/course.js",
   "js/data.js",

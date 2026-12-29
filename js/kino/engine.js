@@ -183,6 +183,7 @@ export function film({ shots, onDone, doneLabel = "Дальше", cls = "" }) {
     nextBtn.replaceChildren(h("span", null, last ? doneLabel : "Дальше"), icon("right", { size: 22, sw: 3 }));
     run(i, false);
     setGate(b);
+    root.dispatchEvent(new CustomEvent("kf:beat", { bubbles: true, detail: k + 1 })); // урок считает, до какого места дошли (lesson.js)
   }
   const next = () => {
     if (gated) return;

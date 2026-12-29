@@ -16,7 +16,6 @@ import { initFullscreen, canFullscreen, isFullscreen, setFullscreen, onFullscree
 
 const view = $("#view");
 const nav = $("#nav");
-window.twStarted = true; // программа загрузилась: запасная надпись из index.html больше не нужна
 
 // ---------- Тема и размер арабского текста ----------
 export function applySettings() {
@@ -149,10 +148,10 @@ async function route() {
   const path = location.hash.replace(/^#/, "") || "/";
   // 3.0 (решение автора 2026-10-25): новичок сразу видит «Путь» и меню, знакомство открывается по его выбору (карточка на «Пути»).
   // Раньше новичка без выбора отправляли в знакомство, и многие уходили, не увидев приложения.
-  // банк слов и список сур нужны всем экранам, кроме знакомства: в нём их не ждём
-  if (!dataReady && !path.startsWith("/welcome")) {
+  // знакомство не ждёт ничего, «Путь» и урок 1.1 только список сур, остальным экранам нужен и банк слов
+  if (!isReady(path)) {
     view.replaceChildren(h("div.boot", null, logo(72), h("div.spinner")));
-    const ok = await loadData();
+    const ok = await loadFor(path);
     if (my !== routing) return;
     if (!ok) { loadFailed(); return; }
   }
@@ -203,17 +202,35 @@ export function celebrate(events = []) {
 
 // ---------- Запуск ----------
 // Банк слов и список сур: три попытки. Не удалось: следующий экран попробует снова
-let dataReady = false, dataP = null;
-function loadData() {
-  return dataP ||= (async () => {
-    for (let i = 0; i < 3; i++) {
-      try { await Promise.all([loadBank(), loadSurahs()]); return (dataReady = true); }
-      catch (e) { console.error(e); await new Promise((ok) => setTimeout(ok, 1200)); }
-    }
-    dataP = null;
-    return false;
-  })();
+// «Путь» банка слов (120 КБ сжатого) не ждёт (3.4.0): новичок на слабой связи раньше видит кнопку первого урока.
+let dataReady = false, dataP = null, listReady = false, listP = null;
+async function tries(load) {
+  for (let i = 0; i < 3; i++) {
+    try { await load(); return true; }
+    catch (e) { console.error(e); await new Promise((ok) => setTimeout(ok, 1200)); }
+  }
+  return false;
 }
+const loadList = () => listP ||= tries(loadSurahs).then((ok) => { if (!ok) listP = null; return (listReady = ok); });
+const loadData = () => dataP ||= Promise.all([loadList(), tries(loadBank)]).then(([a, b]) => { if (!(a && b)) dataP = null; return (dataReady = a && b); });
+const isWelcome = (path) => path.startsWith("/welcome");
+const isLight = (path) => path === "/" || path === "/learn/1.1"; // в уроке 1.1 слов из банка нет (проверка: weak-net-check.mjs)
+const isReady = (path) => isWelcome(path) || (isLight(path) ? listReady : dataReady);
+const loadFor = (path) => (isWelcome(path) ? true : isLight(path) ? loadList() : loadData());
+/** После первого экрана берём в фоне то, что понадобится следующим нажатием. По очереди: программа урока, банк слов (если его не скачает service worker), арабские шрифты. */
+async function warm() {
+  // файлы урока: все сразу, а не цепочкой; список вписал tools/build.mjs. По этим же ссылкам их перезапросит twAgain (index.html)
+  const files = document.querySelector('meta[name="tw-lesson"]')?.content.split(" ") || [];
+  document.head.append(...files.map((f) => Object.assign(document.createElement("link"), { rel: "modulepreload", href: f })));
+  await Promise.all([import("./lesson.js"), import("./kino/lessons.js")]).catch(() => {});
+  // самый первый заход: банк скачает service worker вместе со всем приложением и отдаст сразу, как возьмёт управление (registerSW).
+  // Понадобился раньше (открыли другой урок, «Практику»): route() запросит его сам
+  if (!navigator.serviceWorker || navigator.serviceWorker.controller) await loadData();
+  await loadArabic();
+  checkShaping(); // шрифт пришёл уже после первого экрана
+}
+/** Арабские шрифты: выбранный учеником и «Амири», запасной для редких знаков. */
+const loadArabic = () => Promise.all([`40px ${AR_FONTS[arFont()].css}`, '40px "Amiri Quran"'].map((f) => document.fonts?.load?.(f, "بسم"))).catch(() => {});
 function loadFailed() {
   view.replaceChildren(h("div.page", null, h("div.card", null, h("h2", null, "Не удалось загрузить приложение"),
     h("p", null, "Похоже, связь прервалась. Проверьте интернет и попробуйте ещё раз. После первой удачной загрузки приложение открывается и без интернета."),
@@ -221,7 +238,14 @@ function loadFailed() {
     h("button.btn.primary", { type: "button", onclick: () => location.reload() }, "Повторить"))));
 }
 
+/** Стили стоят в index.html после заставки. Chrome сам ждёт их перед запуском программы, Safari не ждёт: ждём здесь. */
+const loadStyles = () => Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.sheet || l.dataset.bad ||
+  new Promise((ok) => ["load", "error"].forEach((e) => l.addEventListener(e, ok, { once: true })))));
+
 async function start() {
+  await loadStyles();
+  if (document.querySelector('link[data-bad]')) return; // главные стили не дошли: страница пробует ещё раз или говорит об этом (index.html)
+  window.twStarted = true; // программа и стили на месте: дальше о медленной загрузке говорит сама программа
   applySettings();
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applySettings);
   store.on(() => applySettings());
@@ -246,12 +270,12 @@ async function start() {
     h("p.muted.center", null, "Загрузка идёт дольше обычного. Проверьте интернет."),
     h("p.muted.center", null, "Если у вас включён VPN, попробуйте его выключить. Если выключен, попробуйте включить: иногда сайт не открывается именно из-за этого."),
     h("button.btn.secondary", { type: "button", onclick: () => location.reload() }, "Обновить")), 8000);
-  // шрифты ждём не дольше четырёх секунд: без них приложение откроется, а текст перерисуется, когда они придут
-  const fonts = Promise.race([
-    Promise.all([document.fonts?.load?.('40px "Amiri Quran"', "بسم"), document.fonts?.load?.(`40px ${AR_FONTS[arFont()].css}`, "بسم")]).catch(() => {}),
-    new Promise((ok) => setTimeout(ok, 4000))]);
-  // знакомство не ждёт банка слов (около 120 КБ); «Путь», куда теперь попадает и новичок, ждёт
-  const loaded = location.hash.startsWith("#/welcome") || await loadData();
+  // арабские шрифты ждём не дольше четырёх секунд: без них приложение откроется, а текст перерисуется, когда они придут.
+  // «Путь» их почти не ждёт: арабского там несколько букв
+  const path = location.hash.replace(/^#/, "") || "/";
+  const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const fonts = path === "/" ? pause(150) : Promise.race([loadArabic(), pause(4000)]);
+  const loaded = await loadFor(path);
   await fonts;
   clearTimeout(slow);
   if (!loaded) {
@@ -266,7 +290,11 @@ async function start() {
   store.on(queueFit);
   document.fonts?.ready.then(queueFit);
   route();
-  registerSW();
+  // Первый заход: сначала то, что нужно для первого урока, потом service worker. Он скачивает всё приложение (около 3,5 МБ)
+  // и на слабой связи отнимал бы скорость у урока, который человек уже открывает.
+  const ready = warm();
+  if (navigator.serviceWorker?.controller) registerSW();
+  else Promise.race([ready, pause(20000)]).then(registerSW);
   import("./cloud.js").then((m) => m.initCloud()).catch(() => {}); // облако прогресса: в Telegram и после «Привязать Telegram»
   import("./sound.js").then((m) => m.initSound()).catch(() => {}); // звук без интернета: что скачано, докачка этапа
   // когда есть что беречь: просим браузер не удалять данные приложения

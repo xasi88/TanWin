@@ -31,50 +31,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="TanWin">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="preload" href="fonts/hafs.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/amiri-quran.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/app.css">
-  <link rel="stylesheet" href="css/kino.css"><!-- кино-режим (ветка kino): действует только внутри .kino -->
-  <link rel="stylesheet" href="css/calm.css"><!-- спокойный вид: настройка «Вид», действует только при data-look="calm" -->
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"TanWin","alternateName":"TanWin: путь к чтению Корана","url":"https://tanwin.xasi88.ru/","description":"Научитесь читать Коран с нуля по правилам таджвида: арабские буквы, огласовки, слоги, слова, аяты и суры. Каждое слово и аят звучат голосом чтеца.","applicationCategory":"EducationalApplication","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"RUB"},"operatingSystem":"Any","inLanguage":"ru","image":"https://tanwin.xasi88.ru/icons/og-3.png"}</script>
-  <!--PRELOAD-->
-  <link rel="modulepreload" href="js/arabic.js">
-  <link rel="modulepreload" href="js/audio.js">
-  <link rel="modulepreload" href="js/course.js">
-  <link rel="modulepreload" href="js/data.js">
-  <link rel="modulepreload" href="js/diagram.js">
-  <link rel="modulepreload" href="js/env.js">
-  <link rel="modulepreload" href="js/exercises.js">
-  <link rel="modulepreload" href="js/feedback.js">
-  <link rel="modulepreload" href="js/fullscreen.js">
-  <link rel="modulepreload" href="js/install.js">
-  <link rel="modulepreload" href="js/kino/art.js">
-  <link rel="modulepreload" href="js/kino/cards.js">
-  <link rel="modulepreload" href="js/kino/engine.js">
-  <link rel="modulepreload" href="js/kino/letters.js">
-  <link rel="modulepreload" href="js/kino/start.js">
-  <link rel="modulepreload" href="js/lesson.js">
-  <link rel="modulepreload" href="js/letters.js">
-  <link rel="modulepreload" href="js/path.js">
-  <link rel="modulepreload" href="js/prefer.js">
-  <link rel="modulepreload" href="js/rules.js">
-  <link rel="modulepreload" href="js/sound.js">
-  <link rel="modulepreload" href="js/speech.js">
-  <link rel="modulepreload" href="js/store.js">
-  <link rel="modulepreload" href="js/syllables.js">
-  <link rel="modulepreload" href="js/tg.js">
-  <link rel="modulepreload" href="js/tour.js">
-  <link rel="modulepreload" href="js/tutor.js">
-  <link rel="modulepreload" href="js/ui.js">
-  <link rel="modulepreload" href="js/usage.js">
-  <link rel="modulepreload" href="js/version.js">
-  <link rel="modulepreload" href="js/views/cloud-row.js">
-  <link rel="modulepreload" href="js/views/home.js">
-  <link rel="modulepreload" href="js/views/more.js">
-  <link rel="modulepreload" href="js/wake.js">
-  <!--/PRELOAD-->
+  <!-- Вид заставки: выдержка из css/app.css, её вписывает tools/build.mjs. Руками не править. -->
+  <style id="boot-css">/*BOOT*/:root{--bg: #6b3ff0; --bg-2: #5a2fd6; --card: #fff8f2; --card-2: #ffffff; --card-3: #f1ebff; --ink: #130a30; --ink-2: #4a3f73; --ink-3: #6e5f9e; --line: #d9cfee; --line-2: #c4b6e6; --on-bg: #fff8f2; --on-bg-2: #ece4ff; --edge: #130a30; --edge-sh: var(--edge); --accent: #5b2fe0; --accent-2: #4a22c4; --accent-soft: #ece4ff; --accent-ink: #fff; --lime: #c8f53a; --yellow: #fad12b; --pink: #ff5fae; --sky: #6fb7f6; --mint: #5fe0b0; --peach: #ffb38a; --gold: #b07a12; --gold-2: #e8b440; --gold-soft: #fff1c9; --gold-text: #8a5b06; --good: #16a765; --good-soft: #e3f9c8; --bad: #e0414d; --bad-soft: #ffe1ef; --shadow: 4px 4px 0 #130a30; --shadow-lg: 6px 6px 0 #130a30; --display: "Unbounded", "Arial Black", system-ui, sans-serif; --body: "Manrope", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif; --c-emerald: #10b981; --c-teal: #0d9488; --c-sky: #0284c7; --c-indigo: #4f46e5; --c-violet: #7c3aed; --c-fuchsia: #c026d3; --c-rose: #e11d48; --c-orange: #ea580c; --c-amber: #d97706; --c-lime: #65a30d; --c-green: #16a34a; --c-red: #dc2626; --c-cyan: #0891b2; --c-slate: #475569; --c-gold: #c68a1c; --c-sky-deep: #1e3a8a; --c-rose-deep: #7f1d1d; --r-w: #8a8799; --r-l: #8a8799; --r-s: #8a8799; --r-n: #b8730a; --r-p: #e46c0a; --r-o: #d21f3c; --r-u: #e0445f; --r-x: #8a0f2a; --r-q: #1e6fd9; --r-g: #0f9d58; --r-f: #7b3ae6; --r-F: #c02bbf; --r-i: #0892b3; --r-d: #068a5d; --r-D: #7a8f1c; --r-h: #4d9a10; --r-j: #6b7a90; --r-k: #6b7a90; --z-jawf: #d4a017; --z-halq: #7c3aed; --z-lisan: #0d9488; --z-shafa: #e11d48; --z-khay: #ea580c; --dg-skin1: #f8e3cf; --dg-skin2: #efcfb2; --dg-cav: #7a3048; --dg-tongue1: #ef8fa0; --dg-tongue2: #d9667c; --dg-palate: #e9b5a6; --ar-k: 1; --ui-scale: 1; --nav-h: 64px; --radius: 22px; --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.34, 1.56, .64, 1); color-scheme: light;}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg: #1d1147; --bg-2: #2b1a66; --card: #f3ecfb; --card-2: #fbf8ff; --card-3: #e4daf8; --on-bg-2: #d6c9ff; --shadow: 4px 4px 0 #07031a; --shadow-lg: 6px 6px 0 #07031a; color-scheme: dark;}}*, *::before, *::after{box-sizing: border-box;}html{-webkit-text-size-adjust: 100%; font-size: calc(100% * var(--ui-scale, 1));}body{margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink); background-image: radial-gradient(var(--bg-2) 2.2px, transparent 2.8px); background-size: 22px 22px; font: 500 1rem/1.55 "Manrope", "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overflow-x: hidden;}a{color: var(--accent-2); text-decoration: none;}h1, h2, h3{line-height: 1.2; margin: 0 0 .4em; letter-spacing: -.01em; font-family: var(--display); font-weight: 800; overflow-wrap: break-word;}h1{font-size: clamp(1.45rem, 1.1rem + 1.6vw, 2.2rem);}h2{font-size: clamp(1.15rem, 1rem + .8vw, 1.5rem);}p{margin: 0 0 .8em;}#app{position: relative; z-index: 1; min-height: 100dvh;}#view{outline: none; padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom) + 24px);}.boot{min-height: 80dvh; display: grid; place-items: center; align-content: center; gap: 24px;}.boot-about{max-width: 720px; margin: 0 auto; padding: 0 20px 40px;}.boot-about .boot{min-height: 100dvh; text-align: center; gap: 16px;}.boot-about .boot h1, .boot-about .boot p{margin: 0;}.boot-about .lead{color: var(--ink-2); max-width: 30rem;}.boot-about section{margin-top: 32px;}.boot-about li{margin: .35em 0;}.spinner{width: 38px; height: 38px; border-radius: 50%; border: 4px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; margin: 0 auto;}@keyframes spin{to { transform: rotate(360deg); }}@media (min-width: 900px){:root{--nav-w: 250px;}#view{margin-left: var(--nav-w); padding-bottom: 40px;}}.boot-about{color: var(--on-bg);}.boot-about .lead{color: var(--on-bg-2);}.boot-about a{color: var(--yellow);}.spinner{border-color: rgba(255, 248, 242, .3); border-top-color: var(--lime);}#view{padding-bottom: calc(var(--nav-h) + 36px + env(safe-area-inset-bottom));}@media (min-width: 900px){:root{--nav-w: 252px;}#view{margin-left: var(--nav-w); padding-bottom: 40px;}}.boot .logo{filter: drop-shadow(5px 5px 0 var(--edge-sh));}/*/BOOT*/</style>
 </head>
 <body>
   <div id="app">
@@ -148,7 +107,7 @@
     function twAgain() {
       var go = function () { location.reload(); };
       setTimeout(go, 8000);
-      Promise.all([].map.call(document.querySelectorAll('link[rel="modulepreload"], script[type="module"]'), function (x) { return fetch(x.href || x.src).catch(function () {}); })).then(go);
+      Promise.all([].map.call(document.querySelectorAll('link[rel="modulepreload"], link[rel="stylesheet"], script[type="module"]'), function (x) { return fetch(x.href || x.src).catch(function () {}); })).then(go);
     }
     // Не дошёл один из файлов (слабая связь): один раз пробуем ещё раз сами, пришедшие файлы браузер возьмёт из своей памяти.
     // Не вышло снова: сразу надпись. Отметка о повторе живёт 30 секунд, поэтому страница не перезагружается по кругу
@@ -159,6 +118,37 @@
     }
     setTimeout(twFailed, 15000); // за 15 секунд ничего не пришло: мешает или нужен VPN
   </script>
+  <!-- Стили и файлы программы стоят после заставки: её текст виден сразу, как пришла страница (3.4.0). Раньше он ждал все стили.
+       Шрифты заранее не просим: на слабой связи они отнимали скорость у программы. Их попросят стили. -->
+  <link rel="stylesheet" href="css/app.css" onerror="this.dataset.bad = 1; twRetry()">
+  <link rel="stylesheet" href="css/kino.css" onerror="this.remove()"><!-- кино-режим (ветка kino): действует только внутри .kino -->
+  <link rel="stylesheet" href="css/calm.css" onerror="this.remove()"><!-- спокойный вид: настройка «Вид», действует только при data-look="calm" -->
+  <!--PRELOAD-->
+  <link rel="modulepreload" href="js/arabic.js">
+  <link rel="modulepreload" href="js/audio.js">
+  <link rel="modulepreload" href="js/course.js">
+  <link rel="modulepreload" href="js/data.js">
+  <link rel="modulepreload" href="js/env.js">
+  <link rel="modulepreload" href="js/feedback.js">
+  <link rel="modulepreload" href="js/fullscreen.js">
+  <link rel="modulepreload" href="js/install.js">
+  <link rel="modulepreload" href="js/letters.js">
+  <link rel="modulepreload" href="js/path.js">
+  <link rel="modulepreload" href="js/prefer.js">
+  <link rel="modulepreload" href="js/rules.js">
+  <link rel="modulepreload" href="js/sound.js">
+  <link rel="modulepreload" href="js/speech.js">
+  <link rel="modulepreload" href="js/store.js">
+  <link rel="modulepreload" href="js/tg.js">
+  <link rel="modulepreload" href="js/tour.js">
+  <link rel="modulepreload" href="js/tutor.js">
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/usage.js">
+  <link rel="modulepreload" href="js/version.js">
+  <link rel="modulepreload" href="js/views/home.js">
+  <link rel="modulepreload" href="js/wake.js">
+  <meta name="tw-lesson" content="js/diagram.js js/exercises.js js/kino/art.js js/kino/cards.js js/kino/engine.js js/kino/lessons.js js/kino/letters.js js/kino/start.js js/lesson.js js/syllables.js">
+  <!--/PRELOAD-->
   <script type="module" src="js/app.js" onerror="twRetry()"></script>
 </body>
 </html>
