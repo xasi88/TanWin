@@ -431,14 +431,14 @@ export function confetti(n = 70) {
   setTimeout(() => layer.remove(), 2600);
 }
 
-/** Кольцо прогресса (SVG). */
+/** Кольцо прогресса (SVG). Кольцо с подписью растёт вместе с текстом приложения (rem): подпись всегда внутри, с просветом до дуги. Сверка: tools/audit/ring-check.mjs */
 export function ring(pct, { size = 64, stroke = 7, cls = "", label = null } = {}) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const s = h("svg", { svg: true, viewBox: `0 0 ${size} ${size}`, width: size, height: size, class: "ring " + cls });
   s.innerHTML = `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${stroke}" class="ring-bg"/>
     <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke-width="${stroke}" class="ring-fg" stroke-linecap="round"
       stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - Math.max(0, Math.min(1, pct)))}" transform="rotate(-90 ${size / 2} ${size / 2})"/>`;
-  return label != null ? h("div.ring-wrap", { style: { width: size + "px", height: size + "px" } }, s, h("span.ring-label", null, label)) : s;
+  return label != null ? h("div.ring-wrap", { style: { width: size / 16 + "rem", height: size / 16 + "rem" } }, s, h("span.ring-label", null, label)) : s;
 }
 
 export const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };

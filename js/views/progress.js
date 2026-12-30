@@ -31,7 +31,7 @@ function quranPlace() {
   return { p, juz: j + 1, done: j, f: (p - JUZ_PAGE[j]) / ((JUZ_PAGE[j + 1] || PAGES + 1) - JUZ_PAGE[j]) };
 }
 /** 30 джузов клетками с номерами: пройденные лаймовые, текущий заполняется жёлтым, как точки в чтении. */
-const juzGrid = (q) => h("div.juz-grid", { role: "img", "aria-label": `Джуз ${q.juz} из 30, пройдено ${q.done}` },
+const juzGrid = (q) => h("div.jg-grid", { role: "img", "aria-label": `Джуз ${q.juz} из 30, пройдено ${q.done}` },
   ...Array.from({ length: 30 }, (_, i) => h("span.jg", { class: i < q.done ? "done" : i === q.done ? "cur" : "", style: i === q.done ? { "--f": q.f.toFixed(3) } : null }, i + 1)));
 
 // ---------- два пути рядом ----------

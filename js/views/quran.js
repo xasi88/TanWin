@@ -22,6 +22,14 @@ export const PAGES = 604;
 export const JUZ_PAGE = [1, 22, 42, 62, 82, 102, 121, 142, 162, 182, 201, 222, 242, 262, 282, 302, 322, 342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582];
 // с какого аята начинается каждый джуз: [сура, аят]
 const JUZ_START = [[1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6, 111], [7, 88], [8, 41], [9, 93], [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56], [29, 46], [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1]];
+// суры, которые начинаются не с верха страницы: над ними конец предыдущей суры. Сверка с текстом: tools/audit/page-wheel-check.mjs
+const MID_PAGE = new Set([5, 11, 12, 14, 16, 18, 20, 25, 28, 29, 30, 35, 36, 39, 40, 43, 46, 49, 51, 52, 54, 55, 56, 57, 59, 61, 63, 68, 69, 70, 71, 74, 75, 76, 77, 79, 81, 84, 85, 88, 89, 90, 91, 93, 95, 97, 99, 101]);
+/** Все суры страницы p по порядку. Первая: та, с которой страница начинается, её и открывает переход к странице. */
+export function surahsOnPage(list, p) {
+  const on = list.filter((s) => s.page === p);
+  if (!on.length) return [list.findLast((s) => s.page < p)];
+  return MID_PAGE.has(on[0].id) ? [list[on[0].id - 2], ...on] : on;
+}
 const juzOfPage = (p) => { let j = 0; while (j < 29 && JUZ_PAGE[j + 1] <= p) j++; return j + 1; };
 /** Суры джуза j: [{ s, from, to }]; to = 0: до конца суры. */
 function juzParts(j) {
@@ -382,8 +390,7 @@ function pageWheel(list, pick, onUse) {
     rows[cur - 1]?.classList.remove("on");
     rows[p - 1].classList.add("on");
     cur = p;
-    const m = list.findLast((s) => s.page <= p);
-    tip.replaceChildren(h("b", null, `Страница ${p}`), h("small", null, `джуз ${juzOfPage(p)} · ${m.ru}`));
+    tip.replaceChildren(h("b", null, `Страница ${p}`), h("small", null, `джуз ${juzOfPage(p)}`), ...surahsOnPage(list, p).map((s) => h("span", null, s.ru)));
   };
   const set = (p) => {
     if (!p) return;
@@ -511,6 +518,7 @@ const READING = /^#\/(read|juz|page|mark)\b/;
 const goHash = (hash) => { if (location.hash === hash) dispatchEvent(new HashChangeEvent("hashchange")); else location.replace(hash); };
 
 let resumeScroll = false; // автопрокрутка дошла до конца: следующая сура или страница продолжает идти сама
+let keepMenu = false; // к странице другой суры перешли из меню (колесо, окно «Страница, джуз»): меню остаётся на экране
 let lastPage = 0; // страница, которую читатель видел последней: перешли на следующую за ней, она прочитана
 const PAGE_DWELL = 40000; // …или читатель провёл на странице столько времени (мс): так считаются и разрозненные страницы
 
@@ -609,6 +617,8 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   if (!parts.length) throw new Error("Текст не загрузился");
   const auto = resumeScroll;
   resumeScroll = false;
+  const withMenu = keepMenu;
+  keepMenu = false;
   const last = parts[parts.length - 1];
   const endOfQuran = last.s === 114 && last.to === last.data.v.length;
   const pageOf = (x) => x.p.data.v[x.a - 1][4][0];
@@ -680,7 +690,8 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
       : h("button.btn.secondary", { type: "button", onclick: () => advance(kind === "surah" && running) }, kind === "juz" ? `Дальше: джуз ${juz + 1}` : `Дальше: сура ${list[last.s].ru}`, icon("right", { size: 18 })),
     kind === "page" && page > 1 ? h("button.btn.ghost", { type: "button", onclick: () => location.replace(`#/page/${page - 1}`) }, "Предыдущая страница") : null]));
 
-  const jm = juzMap(pageOf((start && find(start.s, start.a)) || flat[0]));
+  const first = (start && find(start.s, start.a)) || flat[0]; // аят, на котором открылось чтение
+  const jm = juzMap(pageOf(first));
   jm.el.classList.add("focus-juz");
   // строка под дорожной картой: «читаем джуз целиком», цель закладки или «читаем дальше, закладка идёт следом»
   const modeCap = kind === "juz" || kind === "mark" || follow ? h("b.focus-mode") : null;
@@ -693,10 +704,10 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   // длинный текст: сразу открыто место чтения, остальное открывается само (js/parts.js)
   const lazy = textParts(textBox, scroller, () => touching || performance.now() < holdUntil);
   lazy.reset();
-  lazy.near(((start && find(start.s, start.a)) || flat[0]).el);
+  lazy.near(first.el);
 
   // --- где сейчас читатель ---
-  let pin = null; // после перехода к аяту страницей и местом считаются его страница и он сам, пока читатель не начал листать
+  let pin = { p: pageOf(first), top: 0, x: first, y: 0 }; // после перехода к аяту страницей и местом считаются его страница и он сам, пока читатель не начал листать
   /** Строка глаз: чуть выше середины экрана (решение автора 2026-10-24). На ней стоит аят после перехода и строка, которую читает чтец. */
   const eyeY = () => Math.max(scroller.clientHeight * EYE, topLine());
   /** Аят на строке глаз. */
@@ -839,17 +850,18 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
 
   // --- переход к странице (колесо справа, окно «Страница, джуз») ---
   const openPage = async (p) => {
-    if (kind === "page") { if (p !== page) { resumeScroll = running; location.replace(`#/page/${p}`); } return; }
+    const leave = () => { resumeScroll = running; keepMenu = !root.classList.contains("quiet"); };
+    if (kind === "page") { if (p !== page) { leave(); location.replace(`#/page/${p}`); } return; }
     const i = flat.findIndex((x) => pageOf(x) === p);
     if (i < 0) { // страницы нет в открытом тексте: открываем её суру (а при чтении джуза, её джуз)
       const part = await pageContent(p).then((x) => x[0], () => null);
       if (!root.isConnected) return;
-      if (!part) { wheel.set(shownPage()); return toast("Не удалось открыть страницу. Проверьте интернет."); }
-      resumeScroll = running;
+      if (!part) { wheel.set(place().p); return toast("Не удалось открыть страницу. Проверьте интернет."); }
+      leave();
       return location.replace(kind === "juz" ? `#/juz/${juzOfPage(p)}/${part.s}/${part.from}` : `#/read/${part.s}/${part.from}`);
     }
     if (listening) stop();
-    if (!i) { scroller.scrollTop = 0; pin = { p, top: 0 }; } else jump(flat[i]);
+    if (!i) { scroller.scrollTop = 0; pin = { p, top: 0, x: flat[0], y: relY(flat[0]) }; } else jump(flat[i]);
   };
   const wheel = pageWheel(list, openPage, () => {});
 
@@ -863,7 +875,7 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
     requestAnimationFrame(() => { const x = find(s, a); if (x) jump(x); lazy.rest(); });
   };
   const setView = (v) => {
-    if (v === "page") { if (kind !== "page") location.replace(`#/page/${shownPage()}`); return; }
+    if (v === "page") { if (kind !== "page") location.replace(`#/page/${place().p}`); return; }
     try { localStorage.setItem("tanwin.readView", v); } catch {}
     if (kind === "page") { const x = place(); location.replace(`#/read/${x.s}/${x.a}`); } else redraw();
   };
@@ -883,7 +895,7 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
       listening ? tile("stop", "Остановить чтеца", () => stop(), true, { fill: true, sw: 1 }, "fm-go")
         : tile("play", sel ? `Продолжить с аята ${sel.a}` : "Слушать суру", () => { listenAll(); hide(); }, false, { fill: true, sw: 1.5 }, "fm-go"),
       tile("list", "Суры", () => surahPicker(list, here().p.s, (id) => go(`/read/${id}`))),
-      tile("more", "Страница, джуз", () => pagePicker(shownPage(), openPage)),
+      tile("more", "Страница, джуз", () => pagePicker(place().p, openPage)),
       last.s > 1 ? tile("left", "Пред. сура", () => { const s = here().p.s; if (s > 1) go(`/read/${s - 1}`); }) : null,
       parts[0].s < 114 ? tile("right", "След. сура", () => { const s = here().p.s; if (s < 114) go(`/read/${s + 1}`); }) : null,
       tile("bookmark", "Закладка здесь", () => { const x = place(); addMark(x.s, x.a, x.p); }),
@@ -907,13 +919,14 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   };
   const head = h("div.focus-head", null, jm.el, menu);
   // при открытии: только текст (quiet); панели появляются по нажатию на экран
-  const root = h("div.focus", { class: `kind-${kind} quiet` }, prog, head, scroller, wheel.el, bar);
+  const root = h("div.focus", { class: `kind-${kind}${withMenu ? "" : " quiet"}` }, prog, head, scroller, wheel.el, bar);
   new ResizeObserver(() => wheel.el.style.setProperty("--head-h", head.offsetHeight + "px")).observe(head); // колесо страниц начинается под меню
   new ResizeObserver(() => scroller.style.setProperty("--juz-h", jm.el.offsetHeight + "px")).observe(jm.el); // текст начинается под шапкой, даже когда крупная подпись в две строки
   // панели показывает и прячет только нажатие на экран: открылись, остаются, пока не нажмёшь ещё раз.
   // Карточка слова, чтец по номеру аята, колесо страниц и автопрокрутка сами панели не открывают.
   const reveal = () => { if (root.isConnected) fillMenu(); root.classList.remove("quiet"); };
   const hide = () => root.classList.add("quiet");
+  if (withMenu) fillMenu(); // высота меню нужна до первого перехода к аяту
 
   // нажатие на текст показывает или прячет панели; на номер аята: чтец читает с него
   // долгое нажатие на слово, карточка слова: его читает чтец, видны транскрипция и правила таджвида
@@ -1005,8 +1018,9 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
     if (spent >= 30000) { readTick(spent); spent = 0; }
   }, 5000);
   let jmTm = 0;
-  // страница под глазами читателя; 605: последняя сура дочитана до конца (для цели «до конца Корана»)
-  // новая страница начинается, как только её строка «страница N · джуз M» показалась на экране
+  // страница для учёта прочитанного; 605: последняя сура дочитана до конца (для цели «до конца Корана»)
+  // новая страница начинается, как только её строка «страница N · джуз M» показалась на экране.
+  // На экране (колесо, точки джузов, строка меню) везде страница аята на строке глаз, place().p: иначе в одном меню две разные страницы
   const shownPage = () => {
     if (kind === "page") return page;
     if (pin) { if (pinned()) return pin.p; pin = null; }
@@ -1025,7 +1039,7 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   const updJuz = () => {
     jmTm = 0;
     if (!root.isConnected) return;
-    const p = shownPage(), now = pageNow(), x = save();
+    const now = pageNow(), x = save(), p = x.p;
     jm.set(p); wheel.set(p);
     if (kind === "juz") { const left = Math.max(1, (JUZ_PAGE[juz] || PAGES + 1) - p); modeCap.textContent = `Читаем джуз ${juz} целиком · до конца ${left} ${plural(left, "страница", "страницы", "страниц")}`; }
     if (!root.classList.contains("quiet")) fillInfo();
@@ -1089,8 +1103,7 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
 
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (!root.isConnected) return;
-    const x = start && find(start.s, start.a);
-    if (x && x !== flat[0]) jump(x); else { lazy.near(flat[0].el); pin = { p: pageOf(flat[0]), top: scroller.scrollTop }; }
+    if (first !== flat[0]) jump(first); else { lazy.near(first.el); pin = { p: pageOf(first), top: scroller.scrollTop, x: first, y: relY(first) }; }
     lazy.rest();
     scroller.focus({ preventScroll: true });
     fillMenu();

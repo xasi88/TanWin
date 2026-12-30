@@ -52,8 +52,6 @@ const TABS = [
 ];
 const MORE_SUB = /^\/(settings|letters|rules|method|author|thanks|changelog)$/;
 function renderNav(active) {
-  const s = store.get();
-  const lv = levelInfo();
   nav.replaceChildren(
     h("a.brand", { href: "#/", "aria-label": "TanWin: на главную" }, logo(), h("span.brand-name", null, "TanWin"), h("span.brand-sub", null, "путь к чтению Корана")),
     h("div.nav-tabs", null, ...TABS.map((t) => { // обычные ссылки, а не «вкладки»: так их называет программа чтения с экрана
@@ -63,10 +61,7 @@ function renderNav(active) {
     })),
     canFullscreen() ? h("button.nav-fs", { type: "button", "data-fs-switch": true, onclick: () => setFullscreen(!isFullscreen()) },
       icon(isFullscreen() ? "shrink" : "expand", { size: 18 }), h("span", null, isFullscreen() ? "Выйти из полного экрана" : "На весь экран")) : "",
-    h("div.nav-foot", null,
-      h("div.nf-row", null, icon("flame", { size: 18, fill: true, sw: 1, cls: streakNow() ? "fire" : "" }), h("b", null, streakNow()), h("span", null, "дней подряд")),
-      h("div.nf-row", null, icon("nur", { size: 18, fill: true, sw: 1, cls: "nur" }), h("b", null, s.xp), h("span", null, `нура · уровень ${lv.n}`)),
-      h("a.nf-ver", { href: "#/changelog" }, `Версия ${APP_VERSION} · в разработке`)));
+    h("a.nav-foot", { href: "#/changelog" }, `Версия ${APP_VERSION} · в разработке`));
 }
 export async function installApp() {
   if (inTelegram) { addToHome(); toast("Telegram предложит добавить TanWin на главный экран.", 5000); }

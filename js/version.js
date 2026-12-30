@@ -2,7 +2,7 @@
 // При выпуске новой версии: поднимите APP_VERSION, добавьте запись В НАЧАЛО CHANGELOG (js/changelog.js),
 // затем `node tools/build.mjs`, commit и push.
 
-export const APP_VERSION = "3.5.0";
+export const APP_VERSION = "3.5.1";
 
 // Контакт автора для сообщений об ошибках. Номер: только цифры, с кодом страны (например, 79001234567).
 export const CONTACT = {

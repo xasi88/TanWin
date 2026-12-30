@@ -214,9 +214,8 @@ body.fullscreen #view { padding-bottom: 0; }
   #nav .nav-fs { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 10px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink-2); font-weight: 800; font-size: .92rem; cursor: pointer; text-align: left; }
   #nav .nav-fs:hover { color: var(--ink); border-color: var(--line-2); }
   #nav .nav-fs ~ .nav-install, #nav .nav-fs ~ .nav-foot { margin-top: 0; }
-  #nav .nav-foot { display: grid; gap: 8px; margin-top: auto; padding: 14px; border-radius: 16px; background: var(--card-2); border: 1px solid var(--line); }
-  .nf-row { display: flex; align-items: center; gap: 8px; font-size: .88rem; color: var(--ink-2); }
-  .nf-row b { color: var(--ink); font-size: 1rem; }
+  /* только версия: дни подряд и нур стоят на «Пути». Высота 44: на Surface её нажимают пальцем */
+  #nav .nav-foot { display: grid; place-items: center; flex: none; min-height: 44px; margin-top: auto; padding: 4px 8px; font-size: .74rem; font-weight: 800; line-height: 1.25; text-align: center; text-decoration: none; }
   #view { margin-left: var(--nav-w); padding-bottom: 40px; }
   body.fullscreen #view { margin-left: 0; }
   .page { padding-top: 34px; }
@@ -243,7 +242,7 @@ body.fullscreen #view { padding-bottom: 0; }
 .hs-t b { font: 800 1.05rem/1.15 var(--display); overflow-wrap: anywhere; }
 .hs-t small { color: var(--ink-2); font-size: .76rem; font-weight: 700; overflow-wrap: anywhere; }
 .hs-goal .ring-wrap { flex: none; }
-.hs-goal .ring-label { font: 800 .85rem/1 var(--display); }
+.hs-goal .ring-label { font: 800 .72rem/1 var(--display); }
 .hs-goal.done { background: var(--lime); }
 .home-stats .hs-goal.done .ring-fg { stroke: var(--edge); }
 .hs-fire .ic path { fill: #ff7a1f; stroke: var(--edge); }
@@ -258,8 +257,8 @@ body.fullscreen #view { padding-bottom: 0; }
 .ring-fg { stroke: var(--accent); transition: stroke-dashoffset .8s var(--ease); }
 .ring.done .ring-fg { stroke: var(--gold); }
 .ring-wrap { position: relative; display: inline-grid; place-items: center; flex: none; }
-.ring-wrap .ring { position: absolute; inset: 0; }
-.ring-label { position: relative; font-weight: 800; font-size: .95rem; }
+.ring-wrap .ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring-label { position: relative; font-weight: 800; font-size: .85rem; line-height: 1; } /* до дуги со всех сторон не меньше 4 точек: tools/audit/ring-check.mjs */
 
 /* «Следующий урок»: большая наклейка, этап плашкой над ней, лаймовая кнопка во всю ширину */
 .hero-card {
@@ -326,7 +325,7 @@ body.fullscreen #view { padding-bottom: 0; }
   background: var(--hf); color: var(--ink); box-shadow: var(--shadow-lg); container-type: inline-size; transition: translate .12s var(--ease), box-shadow .12s var(--ease);
 }
 .unit-head:has(.uh-toggle:active) { translate: 4px 4px; box-shadow: 2px 2px 0 var(--edge-sh); }
-.uh-num { position: absolute; z-index: 1; top: -15px; left: -9px; display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border: 2.5px solid var(--edge); border-radius: 99px; background: var(--edge); color: var(--card); font: 800 .92rem/1 var(--display); }
+.uh-num { position: absolute; z-index: 1; top: -15px; left: -9px; display: grid; place-items: center; min-width: 34px; height: 34px; padding: 0 6px; border: 2.5px solid var(--edge); border-radius: 99px; background: var(--edge); color: var(--card); font: 800 .8rem/1 var(--display); }
 .unit-head.all .uh-num { background: var(--lime); color: var(--ink); }
 .uh-text { position: relative; z-index: 1; flex: 1; min-width: 0; }
 .uh-text .eyebrow { display: none; }
@@ -984,7 +983,6 @@ a.drill:hover { transform: translateY(-2px); border-color: var(--accent); }
 .card-x:hover { background: var(--card-3); color: var(--ink); }
 .backup-card, .news-card { position: relative; }
 .backup-card > div > b, .news-h { padding-right: 30px; }
-.nf-ver { display: inline-flex; align-items: center; min-height: 44px; font-size: .78rem; color: var(--ink-3); font-weight: 700; } /* ссылка на «Версии»: на Surface её нажимают пальцем */
 .about-app .btn { min-height: 44px; }
 .versions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .version { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); }
@@ -1322,6 +1320,7 @@ button.more-link { width: 100%; text-align: left; font: inherit; cursor: pointer
   opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
 .pw-tip b { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 .pw-tip small { color: var(--ink-3); font-weight: 800; }
+.pw-tip span { font-weight: 800; line-height: 1.35; } /* суры страницы: каждая своей строкой */
 .page-wheel.busy .pw-tip { opacity: 1; }
 /* кнопка «Написать разработчику» в режиме чтения уходит на левый край: справа, колесо страниц */
 body:has(.focus) .fb-tab { right: auto; left: 0; padding: 0 2px 0 0; border-radius: 0 14px 14px 0; border: 1px solid var(--line); border-left: 0; }
@@ -1579,10 +1578,7 @@ body:has(.focus) .fb-tab, body:has(.sura-scrub) .fb-tab { border: 2.5px solid va
   .tab:hover { background: var(--card-3); color: var(--ink); }
   .tab.on { background: var(--lime); border-color: var(--edge); color: var(--ink); box-shadow: 3px 3px 0 var(--edge-sh); }
   #nav .nav-fs { border: 2.5px solid var(--edge); border-radius: 16px; background: var(--card-2); color: var(--ink); box-shadow: 3px 3px 0 var(--edge-sh); }
-  #nav .nav-foot { border: 2.5px solid var(--edge); border-radius: 18px; background: var(--yellow); }
-  .nf-row { color: var(--ink-2); }
-  .nf-row b { font-family: var(--display); }
-  .nf-ver { color: var(--ink-2); }
+  #nav .nav-foot { border: 2.5px solid var(--edge); border-radius: 14px; background: var(--yellow); color: var(--ink); }
   #view { margin-left: var(--nav-w); padding-bottom: 40px; }
   #toast { bottom: 24px; }
 }
@@ -1696,7 +1692,7 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .pg-tr { margin: 6px 0 4px; }
 .pg-track .ring-bg { stroke: color-mix(in srgb, var(--edge) 14%, transparent); }
 .pg-track .ring-fg { stroke: var(--edge); }
-.pg-track .ring-label { font: 800 1rem/1 var(--display); }
+.pg-track .ring-label { font: 800 .7rem/1 var(--display); } /* «100%» тоже внутри; у двух наклеек размер один */
 .pg-main { font: 800 1rem/1.25 var(--display); overflow-wrap: anywhere; }
 .pg-sub { font-weight: 700; color: var(--ink-2); overflow-wrap: anywhere; }
 .pg-foot { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; padding: 3px 8px; border: 2px solid var(--edge); border-radius: 10px; background: var(--card); font-size: .78rem; font-weight: 800; }
@@ -1724,9 +1720,9 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .pg-where { display: grid; gap: 10px; margin-bottom: 18px; }
 .pg-where p { margin: 0; }
 .pg-where { container-type: inline-size; }
-.juz-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
-@container (max-width: 17em) { .juz-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-@container (min-width: 36em) { .juz-grid { grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 6px; } .jg { font-size: .8rem; } }
+.jg-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 5px; }
+@container (max-width: 17em) { .jg-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@container (min-width: 36em) { .jg-grid { grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 6px; } .jg { font-size: .8rem; } }
 .jg { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; border: 2px solid var(--edge); border-radius: 8px; background: var(--card-2); color: var(--ink-3); font: 800 .72rem/1 var(--display); font-variant-numeric: tabular-nums; }
 .jg.done { background: var(--lime); color: var(--ink); }
 .jg.cur { background: linear-gradient(90deg, var(--yellow) calc(var(--f) * 100%), var(--card-2) 0); color: var(--ink); box-shadow: 2px 2px 0 var(--edge-sh); }
@@ -1978,7 +1974,7 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .qw.now { background: var(--yellow); box-shadow: 0 0 0 3px var(--yellow); }
 /* самый крупный текст: номер в колесе страниц и названия наград помещаются, плитки меню чтения переносят слова по слогам */
 .pw-list i, .pw-list i.on { font-family: var(--body); }
-.pw-list i.on { font-size: min(.95rem, 15px); }
+.pw-list i.on { font-size: 13px; } /* «604» внутри жёлтой отметки, с просветом до контура */
 .fm-tiles { grid-template-columns: repeat(auto-fill, minmax(3.9rem, 1fr)); }
 .fm-tile span { overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 .badge-cell b { font-family: var(--body); font-size: .92rem; overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
