@@ -1,6 +1,7 @@
 // «Настройки» → «Прогресс и данные»: облако прогресса и «Привязать Telegram» (2026-11-10). Устройство: js/cloud.js.
 import { h, icon, toast, confirmBox } from "../ui.js";
 import { inTelegram } from "../tg.js";
+import { linkNumber } from "../link-code.js";
 
 const when = (t) => new Date(t).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 
@@ -41,7 +42,7 @@ export function cloudRow() {
       const { kod, url } = cloud.linkStart();
       window.open(url, "_blank", "noopener");
       box.replaceChildren(h("div.set-row", null,
-        h("div", null, h("span.set-label", null, "Ждём Telegram"), h("small.muted", null, "В Telegram нажмите «Запустить» и вернитесь сюда. Прогресс подтянется сам.")),
+        h("div", null, h("span.set-label", null, "Ждём Telegram"), h("small.muted", null, "В Telegram нажмите «Запустить». Если бот спросит о числе, ваше число ", h("b", null, String(linkNumber(kod))), ". Потом вернитесь сюда: прогресс подтянется сам.")),
         h("a.btn.secondary", { href: url, target: "_blank", rel: "noopener" }, "Открыть ещё раз")));
       const ok = await cloud.linkWait(kod, () => !box.isConnected);
       if (ok) toast("Telegram привязан. Прогресс объединён ✓", 4000);

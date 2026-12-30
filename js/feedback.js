@@ -67,7 +67,9 @@ export function openFeedback() {
   modal((close) => {
     const area = h("textarea.text-in.fb-text", { rows: "4", maxlength: "1500", "aria-label": "Сообщение", placeholder: KINDS[0][2] });
     area.value = draft;
-    const send = h("a.btn.primary.wide", { target: "_blank", rel: "noopener" }, icon("chat", { size: 20 }), "Отправить в WhatsApp");
+    // ym-disable-tracklink: Метрика записывает нажатия на внешние ссылки вместе с адресом, а в адресе имя и текст письма.
+    // С этим классом она ссылку не трогает (аудит 2026-12-30). Сторож: tools/audit/metrika-check.mjs.
+    const send = h("a.btn.primary.wide.ym-disable-tracklink", { target: "_blank", rel: "noopener" }, icon("chat", { size: 20 }), "Отправить в WhatsApp");
     const sync = () => {
       send.href = `https://wa.me/${phone()}?text=${encodeURIComponent(message(kind, area.value, place))}`;
       try { sessionStorage.setItem(DRAFT, area.value); } catch {}

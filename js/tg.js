@@ -6,6 +6,18 @@
 
 const KOPIYA = "tanwin.tg"; // данные входа на время вкладки: после перезагрузки в адресе их уже нет
 
+// Страница и правда открыта в Telegram? Данным входа из одного адреса верить нельзя: любой может прислать ссылку со СВОИМИ
+// данными, и прогресс человека ушёл бы в чужое облако (аудит 2026-12-30). Приложения Telegram на телефоне и компьютере дают
+// странице TelegramWebviewProxy (старые на Windows: external.notify), Telegram Web открывает её в окне своей страницы.
+function vTelegram() {
+  try {
+    if (window.TelegramWebviewProxy || typeof window.external?.notify === "function") return true;
+    if (window.parent === window) return false;
+    const kto = location.ancestorOrigins?.[0] || (document.referrer ? new URL(document.referrer).origin : "");
+    return /^https:\/\/([a-z0-9-]+\.)*telegram\.org$/.test(kto);
+  } catch { return false; }
+}
+
 function dannyeVhoda() {
   let d = "";
   // данные ищем в любом месте адреса: Telegram на разных устройствах ставит их по-разному
@@ -15,6 +27,10 @@ function dannyeVhoda() {
     if (m) d = decodeURIComponent(m[1]);
     if (/tgWebApp/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search);
   } catch (e) { /* адрес без данных */ }
+  if (!vTelegram()) { // адрес уже очищен; копию с прошлой страницы тоже забываем
+    try { sessionStorage.removeItem(KOPIYA); } catch { /* хранилище закрыто */ }
+    return "";
+  }
   try {
     if (d) sessionStorage.setItem(KOPIYA, d);
     else d = sessionStorage.getItem(KOPIYA) || "";

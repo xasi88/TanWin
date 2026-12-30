@@ -28,7 +28,7 @@ export async function loadBank() {
   BANK = raw.map(([d, a, n, L, tr, f, cur, end], i) => {
     const cs = clusters(d);
     const first = cs[0]?.b || "";
-    return { i, d, a, n, L, li: LEVEL_ORDER.indexOf(L), tr, f, cur: !!cur, stop: end ? waqfTr({ d, tr }) : null, len: cs.length, first, firstL: byChar[first]?.id || null, skel: cs.map((c) => c.b).join("") };
+    return { i, d, a, n, L, li: LEVEL_ORDER.indexOf(L), tr, f, cur: !!cur, stop: end && waqfTr({ d, tr }) !== tr ? waqfTr({ d, tr }) : null, len: cs.length, first, firstL: byChar[first]?.id || null, skel: cs.map((c) => c.b).join("") };
   });
   BANK.byText = new Map(BANK.map((w) => [w.d, w]));
   BANK.byKey = new Map(BANK.map((w) => [w.a, w]));

@@ -7,6 +7,7 @@ import { isInstalled, isStandalone, onInstallChange, whereIcon } from "../instal
 import { canFullscreen, wantFullscreen, setFullscreen } from "../fullscreen.js";
 import { APP_VERSION, CONTACT } from "../version.js";
 import { CHANGELOG } from "../changelog.js";
+import { inTelegram } from "../tg.js";
 import { feedbackButton, openFeedback } from "../feedback.js";
 import { track, metrikaAvailable } from "../usage.js";
 import { tourLater } from "../tour.js";
@@ -96,6 +97,14 @@ function installLink() {
   const b = h("button.more-link.install.t-lime", { type: "button", onclick: installApp }, h("span.ml-ic", null, icon("down", { size: 22, sw: 2.2 })), h("div", null, h("b", null, "Установить приложение"), h("small.muted", null, "Значок на экране телефона. Работает и без интернета")), icon("right", { size: 18, sw: 2.6 }));
   const off = onInstallChange(() => { if (!b.isConnected) off(); else if (isInstalled()) { b.replaceWith(installedRow()); off(); } });
   return b;
+}
+
+/** Что сотрёт сброс: с привязанным Telegram он уходит и в облако, а оттуда на другие устройства (аудит 2026-12-30). */
+async function resetText() {
+  const linked = await import("../cloud.js").then((m) => m.cloudInfo().linked).catch(() => false);
+  const end = "Это нельзя отменить. Сначала можно сохранить прогресс в файл.";
+  if (!linked) return end;
+  return `Прогресс сотрётся здесь, в облаке и на всех устройствах, где он общий с вашим Telegram. ${end}${inTelegram ? "" : " Чтобы стереть его только здесь, сначала нажмите «Отвязать»."}`;
 }
 
 export function MoreView() {
@@ -214,10 +223,10 @@ export function SettingsView() {
         h("button.btn.secondary", { type: "button", onclick: () => fileIn.click() }, icon("up", { size: 18 }), "Загрузить"), fileIn),
       undo ? h("div.set-row.undo-row", null, h("div", null, h("span.set-label", null, "Вернуть прежний прогресс?"), h("small.muted", null, `Прогресс до загрузки файла или привязки Telegram, ${dateRu(undo.at)}`)), h("button.btn.secondary", { type: "button", onclick: undoImport }, icon("repeat", { size: 18 }), "Вернуть как было")) : null,
       brokenRow,
-      metrikaAvailable() ? h("div.set-sep", null, toggle("Анонимная статистика", "analytics", "Показывает автору, сколько людей учится и где трудно. Через Яндекс.Метрику и PostHog уходят открытые экраны, шаги и пройденные уроки и то, кто учится: ученик или ученица. Имя не передаётся.")) : null,
+      metrikaAvailable() ? h("div.set-sep", null, toggle("Анонимная статистика", "analytics", "Показывает автору, сколько людей учится и где трудно. Через Яндекс.Метрику и PostHog уходят открытые экраны, шаги, пройденные уроки, сколько уроков и сур пройдено и то, кто учится: ученик или ученица. Имя не передаётся.")) : null,
       h("a.link", { href: "privacy/" }, "Конфиденциальность: что хранится и что передаётся"),
       h("div.set-sep", null,
-        h("button.btn.danger", { type: "button", onclick: async () => { if (await confirmBox("Сбросить весь прогресс?", "Это нельзя отменить. Сначала можно сохранить прогресс в файл.", "Сбросить", "Отмена")) { store.reset(); go("/welcome"); } } }, icon("trash", { size: 18 }), "Сбросить прогресс"))),
+        h("button.btn.danger", { type: "button", onclick: async () => { if (await confirmBox("Сбросить весь прогресс?", await resetText(), "Сбросить", "Отмена")) { store.reset(); go("/welcome"); } } }, icon("trash", { size: 18 }), "Сбросить прогресс"))),
     group("t-paper", "info", "О приложении",
       h("div.set-row", null, h("div", null, h("span.set-label", null, `Версия ${APP_VERSION}`), h("small.muted", null, CHANGELOG[0].title)), h("a.btn.secondary.small-btn", { href: "#/changelog" }, icon("list", { size: 18 }), "Версии")),
       h("div.set-row", null, h("div", null, h("span.set-label", null, "Обновления приходят сами"), h("small.muted", null, "Если что-то зависло, включите или выключите VPN и проверьте обновление")), h("button.btn.secondary.small-btn", { type: "button", onclick: checkUpdate }, icon("repeat", { size: 18 }), "Проверить")),

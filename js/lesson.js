@@ -6,7 +6,7 @@ import { g, you } from "./speech.js";
 import { byId, forms, POINTS, ZONES, LETTERS } from "./letters.js";
 import { letterExamples, lessonWords, words, minimalPairs, loadSurah, wordKey, rareExamples, bank, alifMaddExamples, husarySpan, RECITERS, reciterOf } from "./data.js";
 import { RULES, plain, rulesIn, onlyRule, causeMarkup, CAUSE_CODES, CAUSE_NOTE, SPAN_CODES } from "./rules.js";
-import { M, syllRu, stripStops } from "./arabic.js";
+import { M, syllRu, stripStops, waqfKind, WAQF_WHY } from "./arabic.js";
 import { diagram } from "./diagram.js";
 import { playWord, playAyah, playSpan, stop, sfx, canRecord, startRecording, stopRecording, envelope, playUrl, playLetter, playSyll } from "./audio.js";
 import { letterIntro, letterForms, harakatTiles, syllTile, blendCard, blendsFor, playAllVowels, spellNote, V3, SYLL_IDS, quranWordCard } from "./syllables.js";
@@ -227,11 +227,7 @@ async function renderCard(step) {
 
 // Слово из конца аята: почему чтец читает его не так, как подписано (w.stop: из data.js, с версии 1.27.0).
 function stopNote(w) {
-  const rule = /хӀ$/.test(w.stop) ? "Буква ة на остановке звучит «хӀ»."
-    : /н$/.test(w.tr) && /(аа|оо)$/.test(w.stop) ? "Фатхатан на остановке звучит долгим «аа»."
-    : /н$/.test(w.tr) ? "Танвин на остановке не звучит."
-    : "Последняя огласовка на остановке не звучит.";
-  return mixed(`Это слово стоит в конце аята, и чтец на нём останавливается. ${rule}`); // mixed: буква ة арабским шрифтом
+  return mixed(`Это слово стоит в конце аята, и чтец на нём останавливается. ${WAQF_WHY[waqfKind(w.d)]}`); // mixed: буква ة арабским шрифтом
 }
 
 // ---------- Чтение и запись голоса ----------

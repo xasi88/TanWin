@@ -1,7 +1,7 @@
 // Генераторы упражнений. Каждое упражнение, объект вопроса, который показывает плеер урока (lesson.js):
 // { kind, key, prompt(): Node, options?: [{node(), correct, label}], layout, play?(), explain?, after?(): Node, custom?(api): Node }
 import { LETTERS, byId, byChar, SHAPE_FAMILIES, SOUND_PAIRS, HEAVY, forms, ZONES, POINTS } from "./letters.js";
-import { syllRu, clusters, M, translit, analyze, stripStops, waqfTr } from "./arabic.js";
+import { syllRu, clusters, M, translit, analyze, stripStops, waqfTr, waqfKind, WAQF_WHY, naturalMadd } from "./arabic.js";
 import { words, lessonWords, letterExamples, minimalPairs, loadSurah, bank, rareExamples, husarySpan } from "./data.js";
 import { RULES, parseMarkup, plain, rulesIn, causeMarkup, NEXT_CODES, SPAN_CODES } from "./rules.js";
 import { SURAH_PATH, knownLetters } from "./course.js";
@@ -401,30 +401,44 @@ export async function ruleIndex() {
 const wkey = (x, wi = x.wi) => `${String(x.s).padStart(3, "0")}_${String(x.a).padStart(3, "0")}_${String(wi + 1).padStart(3, "0")}`;
 const ref = (x) => h("span.ref", null, `${x.s}:${x.a}`);
 
+/**
+ * Слова аята, где есть правило: [true, false…]; null: аят для вопроса «найди правило» не годится.
+ * Естественный мадд считаем по буквам (naturalMadd): разметка цветом отмечает только часть его случаев, и верные слова шли в ошибку.
+ */
+export function ruleHits(words, code, max = 9) {
+  if (words.length < 3 || words.length > max) return null;
+  let hits;
+  if (code === "n") {
+    const bare = words.map((w) => stripStops(plain(w))), all = bare.map((w, i) => naturalMadd(w, bare[i + 1]));
+    if (all.some((x) => x.soft && !x.hits.length)) return null; // есть слово, о котором можно спорить
+    hits = all.map((x) => x.hits.length > 0);
+  } else hits = words.map((w) => rulesIn(w).includes(code));
+  return hits.includes(true) && hits.includes(false) ? hits : null;
+}
+const SURAH_MAX = 14; // в уроке суры аяты длиннее
+/** Есть ли в суре аят для вопроса «найди правило». */
+export const canSpot = (data, code) => data.v.some((v) => ruleHits(v[0], code, SURAH_MAX));
+
 G.ruleSpot = async (o) => {
   const idx = await ruleIndex();
   // аяты, где правило есть, но не во всех словах, и аят не слишком длинный
   const verses = new Map();
   for (const x of idx) { const k = x.s + ":" + x.a; if (!verses.has(k)) verses.set(k, { s: x.s, a: x.a, words: x.words, seg: x.seg }); }
-  const cand = [...verses.values()].filter((v) => {
-    if (o.surah && v.s !== o.surah) return false;
-    const hits = v.words.filter((w) => rulesIn(w).includes(o.code)).length;
-    return hits >= 1 && hits < v.words.length && v.words.length >= 3 && v.words.length <= (o.surah ? 14 : 9);
-  });
+  const cand = [...verses.values()].filter((v) => (!o.surah || v.s === o.surah) && (v.hits = ruleHits(v.words, o.code, o.surah ? SURAH_MAX : 9)));
   return sample(cand, o.n).map((v) => ({ kind: "ruleSpot", key: "R:" + o.code,
     prompt: () => promptText(`Нажмите на слово, где есть **«${RULES[o.code].name}»**`, RULES[o.code].short),
     explain: RULES[o.code].text,
     custom: (api) => {
       const box = h("div.verse-tap", { dir: "rtl" });
       v.words.forEach((w, wi) => {
-        const has = rulesIn(w).includes(o.code);
+        const has = v.hits[wi];
         const b = h("button.vt-word", { type: "button" }, ar(stripStops(plain(w))));
         b.addEventListener("click", () => {
           if (box.classList.contains("answered")) return;
           box.classList.add("answered");
           v.words.forEach((ww, j) => {
             const bb = box.children[j];
-            if (rulesIn(ww).includes(o.code)) { bb.replaceChildren(ar(stripStops(onlyRule(ww, o.code)))); bb.classList.add("hit"); }
+            if (v.hits[j]) { bb.replaceChildren(ar(stripStops(onlyRule(ww, o.code, v.words[j + 1])))); bb.classList.add("hit"); }
           });
           if (!has) b.classList.add("miss");
           // мадд и правила на стыке слов звучат куском аята голосом Хусари, со следующим словом (js/data.js → husarySpan)
@@ -439,7 +453,17 @@ G.ruleSpot = async (o) => {
     } }));
 };
 // показываем цветом только одно правило
-const onlyRule = (w, code) => parseMarkup(w).map(([t, c]) => (c === code ? `[${c}${t}]` : t)).join("");
+const onlyRule = (w, code, next) => code === "n" ? onlyNatural(w, next) : parseMarkup(w).map(([t, c]) => (c === code ? `[${c}${t}]` : t)).join("");
+// естественный мадд: долгая буква целиком, у маленьких алифа, вав и йа только сам знак
+function onlyNatural(w, next) {
+  const word = stripStops(plain(w)), { cs, role } = analyze(word), { hits } = naturalMadd(word, next && stripStops(plain(next)));
+  return cs.map((c, i) => {
+    if (!hits.includes(i)) return c.b + c.m;
+    if (role[i] === "long" || c.b === M.TATWEEL) return `[n${c.b}${c.m}]`;
+    const k = [...c.m].findIndex((x) => [M.DAGGER, M.SMALL_WAW, M.SMALL_YA, M.SMALL_YA2].includes(x));
+    return `${c.b}${c.m.slice(0, k)}[n${c.m.slice(k)}]`;
+  }).join("");
+}
 
 const pickRuleWords = async (codes, n) => {
   const idx = await ruleIndex();
@@ -530,9 +554,13 @@ G.nunRule = async (o) => {
     }, ["Изхар", "Идгам", "Икляб", "Ихфа"].map((t) => textOpt(t, t === name)));
   }).filter(Boolean);
 };
+const SOLAR = new Set([..."تثدذرزسشصضطظلن"]);
 G.sunMoon = (o) => {
   // имя Аллаха (ٱللَّه, ٱللَّهُمَّ) в вопрос не идёт: лям в нём не артикль перед солнечной буквой, ответ «солнечная» путал бы (разбор 2026-10-25)
-  const pool = words({ level: "full", maxLen: 7, filter: (w) => /^ٱل/.test(w.d) && !/^ٱلل/.test(w.d) && w.f.includes("w") });
+  // Слова с одним лям (ٱلَّيۡل, ٱلَّذِى): артикль слился с буквой ل, шадда стоит на самой лям, и вопрос о ней сбивает.
+  // Глаголы (ٱلۡتَقَى): лям с сукуном перед солнечной буквой, это не артикль.
+  const article = (d) => { const cs = clusters(d), sukun = /[\u0652\u06E1]/.test(cs[1].m); return !cs[1].m.includes(M.SHADDA) && !!cs[2] && sukun !== SOLAR.has(cs[2].b); };
+  const pool = words({ level: "full", maxLen: 7, filter: (w) => /^ٱل/.test(w.d) && !/^ٱلل/.test(w.d) && w.f.includes("w") && article(w.d) });
   return sample(pool.slice(0, 400), o.n).map((w) => {
     const cs = clusters(w.d);
     const lamSukun = cs[1] && (cs[1].m.includes(M.SUKUN_Q) || cs[1].m.includes(M.SUKUN));
@@ -616,15 +644,29 @@ G.raRule = (o) => {
 // Остановка: как читается слово на вакфе (waqfTr: в arabic.js)
 G.waqfForm = (o) => {
   const pool = words({ level: "shadda", minLen: 3, maxLen: 6, filter: (w) => { const s = waqfTr(w); return s && s !== w.tr; } });
-  return sample(pool.slice(0, 600), o.n).map((w) => {
-    const stop = waqfTr(w);
-    const wrong = uniq([w.tr, stop.endsWith("хӀ") ? w.tr.replace(/н$/, "") : stop + (/(аа|оо)$/.test(stop) ? "н" : "у"), w.tr.replace(/[аиуоы]н$/, (m) => ("оы".includes(m[0]) ? "о" : "а"))]).filter((x) => x !== stop).slice(0, 2);
+  // долгая гласная на остановке остаётся: такое слово одно на вопросы шага, иначе правило кажется слишком простым
+  const long = words({ level: "shadda", minLen: 3, maxLen: 6, filter: (w) => waqfKind(w.d) === "long" });
+  const list = o.n > 3 ? [...sample(pool.slice(0, 600), o.n - 1), ...sample(long.slice(0, 200), 1)] : sample(pool.slice(0, 600), o.n);
+  return shuffle(list).map((w) => {
+    const { kind, stop, wrong } = waqfQuestion(w);
     return withOpts({ kind: "waqfForm", key: "S:waqf", layout: "list",
       prompt: () => h("div.q-center", null, promptText("Как прочитать слово, **остановившись** на нём?"), ar(w.d, { cls: "q-word" })),
-      explain: "На остановке последняя огласовка уходит: фатхатан → «аа», та марбута → «хӀ», остальное → сукун.",
+      explain: WAQF_WHY[kind],
     }, [trOpt(stop, true), ...wrong.map((t) => trOpt(t, false))]);
   });
 };
+/** Верное чтение слова на остановке и два неверных: их сверяет tools/audit/exercise-check.mjs. */
+export function waqfQuestion(w) {
+  const kind = waqfKind(w.d), stop = waqfTr(w), noN = w.tr.replace(/н$/, "");
+  const wrong = kind === "long" ? [stop.replace(/(.)\1$/, "$1"), stop.replace(/(.)\1$/, "")]
+    : kind === "ta" ? [w.tr, noN === w.tr ? w.tr.replace(/.$/, "") : noN]
+    : kind === "an" ? [w.tr.replace(/н(аа)?$/, "н"), stop.replace(/(.)\1$/, "")]
+    : kind === "tan" ? [w.tr, noN]
+    : kind === "sila" ? [w.tr, w.tr.replace(/.$/, "")]
+    : kind === "madd" ? [w.tr, w.tr.replace(/.$/, "")]
+    : [w.tr, stop + (w.tr.endsWith("у") ? "а" : "у")];
+  return { kind, stop, wrong: uniq(wrong).filter((x) => x && x !== stop) };
+}
 const STOPS = [["ۘ", "Обязательная остановка"], ["ۙ", "Здесь не останавливаться"], ["ۚ", "Остановка и продолжение равны"], ["ۖ", "Лучше продолжить"], ["ۗ", "Лучше остановиться"], ["ۛ", "Остановиться на одном из двух мест"]];
 G.stopSign = (o) => cycle(STOPS, o.n).map(([s, meaning]) => withOpts({ kind: "stopSign", key: "S:" + s, layout: "list",
   prompt: () => h("div.q-center", null, promptText("Что означает этот знак?"), ar("ـ" + s + "ـ", { cls: "q-big stop-sign" })),

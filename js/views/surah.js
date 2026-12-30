@@ -7,6 +7,7 @@ import { playAyah, playWord, stop, canRecord, startRecording, stopRecording, pla
 import { store } from "../store.js";
 import { surahUnlocked, setLastOpen } from "../path.js";
 import { playLesson } from "../lesson.js";
+import { canSpot } from "../exercises.js";
 import { renderVerses, surahPlayer, arNum, BISMILLAH, legendModal } from "./quran.js";
 import { go, celebrate } from "../app.js";
 
@@ -121,7 +122,7 @@ export async function SurahLesson(n) {
   const meta = list[n - 1];
   // правила, встречающиеся в суре (для упражнений «найди правило»)
   const present = new Set(data.v.flatMap((v) => v[0].flatMap((w) => rulesIn(w))));
-  const learnable = ["n", "q", "g", "f", "i", "d", "D", "o", "u", "p", "l", "w", "x", "F", "h"].filter((c) => present.has(c));
+  const learnable = ["n", "q", "g", "f", "i", "d", "D", "o", "u", "p", "l", "w", "x", "F", "h"].filter((c) => present.has(c) && canSpot(data, c));
   const codes = sample(learnable, Math.min(3, learnable.length));
   const steps = [introStep(n, meta, data), listenStep(n, meta, data), ...codes.map((c) => ({ t: "ex", k: "ruleSpot", n: 1, code: c, surah: n })), readAlongStep(n, meta, data)];
   playLesson(root, {

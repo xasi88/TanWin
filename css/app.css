@@ -1124,6 +1124,7 @@ a.drill:hover { transform: translateY(-2px); border-color: var(--accent); }
 @media (max-width: 420px) { .li-glyph { width: 116px; height: 116px; border-radius: 28px; } .li-glyph .glyph-draw { width: 108px; height: 108px; } .li-top { gap: 12px; } .listen-btn { justify-self: stretch; } }
 
 .snd-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.snd-row:has(> :last-child:nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } /* две плитки (5.1): без пустого места третьей */
 .snd-tile { position: relative; display: grid; justify-items: center; align-content: center; gap: 0; min-width: 0; padding: 6px 6px 10px; border-radius: 20px; border: 2px solid var(--line); background: var(--card); box-shadow: 0 4px 0 var(--line); cursor: pointer; color: var(--ink); transition: transform .1s, box-shadow .1s, border-color .2s, background .2s; }
 .snd-tile:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
 .snd-tile:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
@@ -1215,7 +1216,7 @@ a.drill:hover { transform: translateY(-2px); border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .qw-word .blink { animation-duration: 1.2s; animation-iteration-count: 1; } }
 .forms-demo { display: grid; place-items: center; padding: 6px 12px 10px; border-radius: 18px; background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 40%, var(--line)); }
 .forms-demo .ar { --s: 3.2rem; line-height: 1.9; }
-@media (max-width: 380px) { .snd-row.forms4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .snd-row.forms4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- Шесть разделов в нижнем меню ---------- */
 @media (max-width: 899px) { .tab { font-size: .68rem; min-width: 0; } .tab.on::before { width: 46px; } }
@@ -1989,20 +1990,20 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .cmp-unit { font-size: min(.85rem, 3.8vw); }
 
 /* ---------- 3.0: звук без интернета (строка под заголовком открытого этапа на «Пути») и плашка обновления ---------- */
-.snd-row { display: none; align-items: center; gap: 10px; margin: 0 4px 14px; padding: 10px 12px; border: 2.5px solid var(--edge); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 3px 3px 0 var(--edge-sh); }
-.unit.open > .snd-row:not([hidden]) { display: flex; }
-.snd-row > .ic { flex: none; }
-.snd-row.done { background: var(--mint); }
-.snd-row.run > .ic { animation: sndDrop 1.2s ease-in-out infinite; }
+.snd-net { display: none; align-items: center; gap: 10px; margin: 0 4px 14px; padding: 10px 12px; border: 2.5px solid var(--edge); border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 3px 3px 0 var(--edge-sh); }
+.unit.open > .snd-net:not([hidden]) { display: flex; }
+.snd-net > .ic { flex: none; }
+.snd-net.done { background: var(--mint); }
+.snd-net.run > .ic { animation: sndDrop 1.2s ease-in-out infinite; }
 .snd-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .snd-main b { font: 800 .88rem/1.25 var(--display); overflow-wrap: anywhere; }
 .snd-main small { font-size: .82rem; font-weight: 600; color: var(--ink-2); }
-.snd-row.done .snd-main small { color: var(--ink); }
+.snd-net.done .snd-main small { color: var(--ink); }
 .snd-bar { display: block; height: 10px; border: 2px solid var(--edge); border-radius: 6px; background: var(--card-2); overflow: hidden; }
 .snd-bar i { display: block; height: 100%; background: var(--lime); transition: width .4s var(--ease); }
-.snd-row .btn { flex: none; min-height: 44px; padding: 6px 14px; font-size: .9rem; }
+.snd-net .btn { flex: none; min-height: 44px; padding: 6px 14px; font-size: .9rem; }
 @keyframes sndDrop { 50% { translate: 0 3px; } }
-@media (prefers-reduced-motion: reduce) { .snd-row.run > .ic { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .snd-net.run > .ic { animation: none; } }
 .upd-plaque { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; padding: 12px 14px; border: 3px solid var(--edge); border-radius: 20px; color: var(--ink); box-shadow: var(--shadow); }
 .upd-plaque.ready { background: var(--lime); }
 .upd-plaque.stale { background: var(--yellow); }
@@ -2011,7 +2012,7 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .upd-plaque b { font: 800 .95rem/1.25 var(--display); overflow-wrap: anywhere; }
 .upd-plaque small { font-weight: 600; }
 .upd-plaque .btn { flex: none; }
-@media (max-width: 400px) { .snd-row, .upd-plaque { flex-wrap: wrap; } .snd-row .btn, .upd-plaque .btn { flex: 1 1 100%; } }
+@media (max-width: 400px) { .snd-net, .upd-plaque { flex-wrap: wrap; } .snd-net .btn, .upd-plaque .btn { flex: 1 1 100%; } }
 
 /* Окно «Новое: спокойное оформление» (3.2.0, js/views/home.js → lookNotice) */
 .look-note { display: grid; gap: 12px; }

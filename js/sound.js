@@ -175,7 +175,7 @@ export async function initSound() {
 // ---------- кнопка «Звук этапа без интернета» (на «Пути» под заголовком этапа) ----------
 /** Строка этапа: сколько весит звук, «Скачать», ход скачивания, «Сохранён ✓». Обновляется сама. */
 export function soundRow(u) {
-  const row = h("div.snd-row", { hidden: true });
+  const row = h("div.snd-net", { hidden: true });
   const draw = async () => {
     const st = await unitState(u);
     if (!st.total) { row.hidden = true; return; }
@@ -183,14 +183,14 @@ export function soundRow(u) {
     const title = u === 14 ? "Звук следующих трёх сур" : "Звук этапа без интернета";
     if (st.run) {
       const pct = Math.round((st.run.have / st.run.total) * 100);
-      row.className = "snd-row run";
+      row.className = "snd-net run";
       row.replaceChildren(icon("down", { size: 20 }), h("div.snd-main", null, h("b", null, `Скачиваю звук: ${pct}%`), h("span.snd-bar", null, h("i", { style: { width: pct + "%" } }))),
         h("button.btn.small.ghost", { type: "button", onclick: () => stopUnit(u) }, "Стоп"));
     } else if (st.done) {
-      row.className = "snd-row done";
+      row.className = "snd-net done";
       row.replaceChildren(icon("check", { size: 20, sw: 3 }), h("div.snd-main", null, h("b", null, u === 14 ? "Звук трёх сур сохранён" : "Звук этапа сохранён"), h("small", null, "Уроки звучат и без интернета")));
     } else {
-      row.className = "snd-row";
+      row.className = "snd-net";
       const part = st.have > 0;
       row.replaceChildren(icon("down", { size: 20 }), h("div.snd-main", null, h("b", null, title), h("small", null, `${part ? "Осталось" : "Примерно"} ${st.mb} МБ. Скачайте, пока связь хорошая`)),
         h("button.btn.small.primary", { type: "button", onclick: async () => {

@@ -189,18 +189,86 @@ function lengthen(s, v) {
 }
 
 /**
- * Чтение слова на остановке (вакф) по его чтению tr или null, если правило не подходит (шадда на последней букве).
- * Последняя огласовка уходит: фатхатан → «аа», та марбута → «хӀ», остальное → сукун.
+ * Естественный мадд в слове аята. next: следующее слово (пусто: слово последнее, на нём остановка).
+ * Разметка data/q цветом отмечает только маленькие алиф, вав и йа, поэтому ответ упражнения считаем по самим буквам (аудит 2026-12-30).
+ * Возвращает { hits, soft }: hits, номера букв мадда в clusters(word); soft, мадд зависит от чтения, и такой аят для вопроса не годится:
+ * долгая перед «ٱ» следующего слова (слитно выпадает), долгая перед последней буквой аята и маленькие ۥ ۦ на остановке, фатхатан на остановке,
+ * имя Аллаха (долгая звучит, но в письме её нет).
  */
-export function waqfTr({ d, tr }) {
-  const last = [...clusters(d)].reverse().find((c) => c.b !== "ا" || c.m);
-  if (!last) return null;
-  if (last.b === "ة") return tr.replace(/т[аиу]н?$/, "хӀ");
-  if (last.m.includes(M.FATHATAN)) return tr.replace(/([ао])н$/, "$1$1");
-  if (/[ٌٍ]/.test(last.m)) return tr.replace(/[уиы]н$/, "");
-  if (/[َُِ]/.test(last.m) && !last.m.includes(M.SHADDA)) return tr.replace(/[аиуоы]$/, "");
-  return null;
+export function naturalMadd(word, next = "") {
+  const { cs, role, f } = analyze(word), hits = [];
+  let soft = f.has("allah");
+  const sounds = (k) => role[k] !== "silent" && role[k] !== "space";
+  for (let i = 0; i < cs.length; i++) {
+    const c = cs[i], small = has(c, M.DAGGER, M.SMALL_WAW, M.SMALL_YA, M.SMALL_YA2);
+    let j = i + 1; while (j < cs.length && !sounds(j)) j++;
+    const last = j >= cs.length;
+    if (!next && last && isTanween(c) && shortV(c) === "a" && c.b !== "ة") { soft = true; continue; } // мадд иваз
+    if (!(role[i] === "long" || small) || has(c, M.MADDAH)) continue;
+    if (last) {
+      if (next ? /^[ٱءأإ]/.test(next) : small && c.b === "ه") soft = true; else hits.push(i);
+      continue;
+    }
+    if (isSukun(cs[j]) || has(cs[j], M.SHADDA) || HAMZAS.has(cs[j].b) || has(cs[j], M.HAMZA_A, M.HAMZA_B)) { soft = true; continue; }
+    let k = j + 1; while (k < cs.length && !sounds(k)) k++;
+    if (!next && k >= cs.length) soft = true; else hits.push(i); // долгая перед последней буквой аята: мадд арид
+  }
+  return { hits, soft };
 }
+/**
+ * Что происходит с концом слова на остановке (вакф):
+ *   ta     та марбута → «хӀ»                          an     фатхатан → долгое «аа» (عَلِيمًا, سَبِيلَۢا, هُدًى)
+ *   tan    дамматан, касратан не звучат               sila   маленькая ۥ или ۦ после هـ уходит вместе с огласовкой (رَبُّهُۥ)
+ *   madd   و после даммы, ي после касры становятся долгой гласной (وَهُوَ, فَهِىَ)
+ *   vowel  последняя огласовка уходит                 oval   алиф с ۠ на остановке звучит (أَنَا۠)
+ *   long   долгая гласная остаётся (مِنۡهَا, بِمَا, قَالُوا۟, عَلَىٰ)      none   слово и так кончается сукуном
+ * null: буквы в начале сур, их читают названиями.
+ */
+export function waqfKind(d) {
+  const { cs, role } = analyze(d);
+  if (!cs.some((c) => shortV(c))) return null;
+  let i = cs.length - 1;
+  // алиф и ى после танвина, алиф с кружком после вава: сами не звучат
+  if (i > 0 && (cs[i].b === "ا" || cs[i].b === "ى") && !shortV(cs[i]) && (isTanween(cs[i - 1]) || has(cs[i], M.ZERO))) i--;
+  const c = cs[i], v = shortV(c), before = i ? shortV(cs[i - 1]) : "";
+  // يُحۡــِۧىَ, ءَاتَىٰنِۦَ: чтение с маленькой йа перед огласовкой translit пишет неполно, поэтому и остановку не показываем
+  if ((i && has(cs[i - 1], M.SMALL_YA2)) || (has(c, M.SMALL_YA) && has(c, M.FATHA))) return null;
+  if (c.b === "ا" && has(c, M.ZERO_OVAL)) return "oval";
+  if (role[i] === "long" || (role[i] === "carrier" && has(c, M.DAGGER))) return "long";
+  if (!v) return "none";
+  if (c.b === "ة") return "ta";
+  if (isTanween(c)) return v === "a" ? "an" : "tan";
+  if (c.b === "ه" && has(c, M.SMALL_WAW, M.SMALL_YA)) return "sila";
+  if (has(c, M.DAGGER, M.SMALL_WAW, M.SMALL_YA, M.SMALL_YA2)) return "long";
+  if (!has(c, M.SHADDA) && ((c.b === "و" && before === "u") || ((c.b === "ي" || c.b === "ى") && before === "i"))) return "madd";
+  return "vowel";
+}
+/** Чтение слова на остановке по его чтению tr. Сверяет tools/quran-check.mjs: то же слово, записанное с сукуном на конце. */
+export function waqfTr({ d, tr }) {
+  switch (waqfKind(d)) {
+    case null: return null;
+    case "ta": return tr.replace(/т[аиу]н?$/, "хӀ");
+    case "an": return tr.replace(/([ао])н(?:аа)?$/, "$1$1"); // «наа»: так translit пишет هُدًى
+    case "tan": return tr.replace(/[уиы]н$/, "");
+    case "sila": return tr.replace(/(уу|ии)$/, "");
+    case "madd": return tr.replace(/ва$/, "у").replace(/([иы])йа$/, "$1$1");
+    case "vowel": return tr.replace(/[аиуоы]$/, "");
+    case "oval": return tr.replace(/([ао])$/, "$1$1");
+    default: return tr;
+  }
+}
+/** Почему слово на остановке читается так: одна фраза для урока и подписи под словом. */
+export const WAQF_WHY = {
+  ta: "Буква ة на остановке звучит «хӀ».",
+  an: "Фатхатан на остановке звучит долгим «аа».",
+  tan: "Танвин на остановке не звучит.",
+  sila: "Маленькая ۥ или ۦ после هـ на остановке не звучит: остаётся «хӀ».",
+  madd: "Последняя огласовка уходит, а و после даммы и ي после касры звучат долгой гласной.",
+  vowel: "Последняя огласовка на остановке не звучит.",
+  long: "Долгая гласная в конце слова на остановке остаётся.",
+  oval: "Этот алиф звучит только на остановке.",
+  none: "Последняя буква уже с сукуном: на остановке ничего не меняется.",
+};
 
 // ---------- Уровни слов для учебных этапов ----------
 // Слово подходит этапу, если в нём нет ничего, что ещё не пройдено.

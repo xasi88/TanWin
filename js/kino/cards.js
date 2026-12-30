@@ -43,6 +43,7 @@ const SHOW_HINT = [
   [["stopSigns", "ruleWheel"], "Всё вместе на одной картинке."],
 ];
 const SHOW_KEYS = SHOW_HINT.flatMap(([ks]) => ks);
+const SHOW_TAP = SHOW_HINT.slice(0, 3).flatMap(([ks]) => ks); // их подсказка просит нажать
 const TONES = ["lime", "yellow", "sky", "pink"];
 
 // буква, названная в фразе по имени («Алиф пишется…», «у джима точка»): имя не короче трёх букв, чтобы «та» и «да» не путались со словами
@@ -88,6 +89,10 @@ export async function cardFilm(step, { renderCard, done }) {
     for (const s of sentences(p)) { talk.push({ say: s, line: pendingAr }); pendingAr = null; }
   }
   if (!talk.length) talk.push({ say: step.caption || "Посмотрите внимательно." });
+  // Фраза «Нажимайте на плитки…» стоит на том кадре, где плитки видны: с неё начинается наглядная часть (аудит 2026-12-30).
+  // Просьба нажать на слово внутри самой фразы ({слово} с записью, урок 6.1) остаётся: это слово на экране.
+  const ask = extras ? talk.findIndex((b) => /(^|[^а-яё])наж(имай|ми)/i.test(b.say) && !/\{/.test(b.say)) : -1;
+  const show = ask < 0 ? [] : talk.splice(ask);
 
   const head = (small = false) => h("div.kc-head", { class: small ? "small" : "" },
     step.kicker ? badge(step.kicker, { tone: "yellow", tilt: -3, cls: "kc-kicker" }) : null,
@@ -114,9 +119,12 @@ export async function cardFilm(step, { renderCard, done }) {
   };
   if (!hasShow && step.note) talkShot.beats.push({ say: step.note, run: (r, fx) => fx.wiggle(r.big || r.top.lastElementChild) });
 
-  const shots = [talkShot];
+  const shots = talk.length ? [talkShot] : [];
   if (hasShow && extras) {
-    const hint = step.caption || SHOW_HINT.find(([ks]) => ks.some((k) => step[k] != null))?.[1] || "Посмотрите внимательно.";
+    // нажимать нечего (случаи без примеров, 10.5 и 13.2): и просьбы нажать нет
+    const hint = step.caption || (extras.querySelector("button") || !SHOW_TAP.some((k) => step[k] != null) ? SHOW_HINT.find(([ks]) => ks.some((k) => step[k] != null))?.[1] : "Всё вместе на одной картинке.") || "Посмотрите внимательно.";
+    const enter = (r, fx) => { fx.rise(r.box); if (autoplay) fx.sound(autoplay, 700); };
+    const says = show.length ? [...show.map((b) => b.say), ...(step.caption ? [step.caption] : [])] : [hint];
     const showShot = {
       tone: "blue", scroll: true,
       build(layer) {
@@ -124,7 +132,7 @@ export async function cardFilm(step, { renderCard, done }) {
         layer.append(h("div.kc-show-wrap", null, head(true), box));
         return { box };
       },
-      beats: [{ say: hint, run: (r, fx) => { fx.rise(r.box); if (autoplay) fx.sound(autoplay, 700); } }],
+      beats: says.map((say, i) => ({ say, run: i ? (r, fx) => fx.pulse(r.box, { k: 1.02 }) : enter })),
     };
     if (step.note) showShot.beats.push({ say: step.note, run: (r, fx) => fx.pulse(r.box, { k: 1.02 }) });
     shots.push(showShot);
