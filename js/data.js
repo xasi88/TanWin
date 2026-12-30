@@ -1,5 +1,5 @@
 // Загрузка данных: банк слов Корана (data/bank.json), список сур, тексты сур (data/q/NNN.json).
-import { clusters, waqfTr, M } from "./arabic.js";
+import { clusters, waqfTr, tanwinForm, M } from "./arabic.js";
 import { byChar, byId, SOUND_PAIRS } from "./letters.js";
 import { rulesIn } from "./rules.js";
 import { ROOT } from "./env.js";
@@ -40,7 +40,9 @@ export async function loadBank() {
 }
 let RARE = null;
 /** Примеры редких правил со всего Корана (в учебных сурах их мало). */
-export const rareExamples = (code) => (RARE?.[code] || []).map(([s, a, wi, ws, seg]) => ({ s, a, wi, w: ws[wi], words: ws, codes: rulesIn(ws[wi]), seg }));
+export const rareExamples = (code) => (RARE?.[code] || []).map(([s, a, wi, ws, seg, after]) => ({ s, a, wi, w: ws[wi], words: ws, codes: rulesIn(ws[wi]), seg, after }));
+/** Слово i из примера правила x (ruleIndex, rareExamples) для показа: танвин как в мусхафе. w: то же слово с другой раскраской. */
+export const shownIn = (x, i, w = x.words[i]) => tanwinForm(w, x.words[i + 1] ?? x.after);
 export const bank = () => BANK;
 
 /**
@@ -101,6 +103,10 @@ export async function loadSurahs() {
   return SURAHS;
 }
 export const surahMeta = (n) => SURAHS?.[n - 1];
+/** Первое слово следующего аята: от него зависит вид танвина в конце аята a (tanwinForm в arabic.js). После последнего аята: ничего. */
+export const wordAfter = (data, a) => data.v[a]?.[0][0];
+/** Слово i аята a для показа: танвин как в мусхафе. */
+export const shownWord = (data, a, i) => { const ws = data.v[a - 1][0]; return tanwinForm(ws[i], ws[i + 1] ?? wordAfter(data, a)); };
 /** Сура: { id, v: [[слова-разметка[], перевод, тайминги Хусари[], тайминги Афаси[], [страница, строки…], джуз, тайминги аш-Шатри[]], …] } */
 export const loadSurah = (n) => json(`data/q/${pad(n)}.json`);
 export const wordAudioUrl = (key) => `https://audio.qurancdn.com/wbw/${key}.mp3`;

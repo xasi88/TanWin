@@ -1,7 +1,7 @@
 // TanWin: оболочка приложения: маршруты, навигация, тема, офлайн.
 import "./leave.js"; // первым: страж «Назад» слушает смену адреса раньше остальных
 import { inTelegram, initTelegram, tgColors, addToHome } from "./tg.js"; // первым: убирает данные Telegram из адреса до первого экрана
-import { h, $, icon, toast, modal, checkShaping, queueFit, AR_FONTS, arFont } from "./ui.js";
+import { h, $, icon, toast, modal, checkShaping, queueFit, retuneArabic, fontLoaded, AR_FONTS, arFont } from "./ui.js";
 import { store, streakNow, levelInfo, todayXp, protectStorage, onStorageFail } from "./store.js";
 import { loadBank, loadSurahs, keepLoaded } from "./data.js";
 import { stop, onFail, cancelRecording } from "./audio.js";
@@ -34,7 +34,10 @@ export function applySettings() {
   if (root.style.getPropertyValue("--ar-font") !== font) {
     root.style.setProperty("--ar-font", font);
     // у другого шрифта другая ширина слов: после загрузки файла заново подгоняем крупные слова под карточки
-    document.fonts?.load?.(`40px ${font}`, "بسم")?.then(queueFit, () => {});
+    // и собираем слова с танвином ступенькой: у каждого шрифта для него свои знаки
+    retuneArabic();
+    const key = arFont();
+    document.fonts?.load?.(`40px ${font}`, "بسم")?.then((faces) => { if (faces.length) fontLoaded(key); queueFit(); }, () => {});
   }
   const dark = s.theme === "dark" || (s.theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
   // строка браузера в цвет фона, и при чтении Корана тоже

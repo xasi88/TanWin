@@ -1,6 +1,6 @@
 // Мелкие строительные блоки интерфейса: создание DOM, арабский текст, иконки, всплывающие окна.
 import { parseMarkup } from "./rules.js";
-import { ZWJ, isMarkCh, glue, loneYa } from "./arabic.js";
+import { ZWJ, isMarkCh, glue, loneYa, hasStep, mapStep } from "./arabic.js";
 import { playWord, playingId, onPlay, stop } from "./audio.js";
 import { store } from "./store.js";
 import { you } from "./speech.js";
@@ -47,23 +47,41 @@ function append(el, kids) {
 
 // Лям, хамза и алиф: ٱلۡـَٔاخِرَةِ «аль-аахира». В мусхафе Мадины хамза стоит между лям и алифом без чёрточки. Шрифт «Мадина» рисует это
 // по записи أٓ (так пишет Комплекс короля Фахда). Данные хранят обычную запись: её понимают и другие шрифты, и транскрипция.
-const mushafForm = (t) => (arFont() === "hafs" ? t.replace(/(\u0644[\u064E\u0650\u06E1]?)\u0640\u0654\u064E\u0627/g, "$1\u0623\u0653") : t);
+const mushafForm = (t) => stepForm(arFont() === "hafs" ? t.replace(/(\u0644[\u064E\u0650\u06E1]?)\u0640\u0654\u064E\u0627/g, "$1\u0623\u0653") : t);
+
+// Танвин ступенькой (tanwinForm в arabic.js). У «Мадины» для него свои коды (так пишет Комплекс короля Фахда), у остальных шрифтов
+// общие. В чужом шрифте эти коды выглядят другим знаком. Поэтому пока файл выбранного шрифта не пришёл, танвин стоит как обычно,
+// а потом и при смене шрифта слова со ступенькой собираются заново: retuneArabic(). data-tw: каким шрифтом собрано слово («» без ступеньки).
+const STEP_HAFS = { "\u08F0": "\u0657", "\u08F1": "\u065E", "\u08F2": "\u0656" };
+const fontsIn = new Set(); // шрифты, чей файл уже пришёл. document.fonts.check не подходит: Safari отвечает «да» раньше времени
+/** Файл шрифта key пришёл (js/app.js → applySettings). */
+export const fontLoaded = (key) => { fontsIn.add(key); retuneArabic(); };
+const stepFont = () => (fontsIn.has(arFont()) ? arFont() : "");
+const stepForm = (t) => (!hasStep(t) || stepFont() && arFont() !== "hafs" ? t : mapStep(t, stepFont() ? STEP_HAFS : undefined));
+const stepped = (el, fill) => { el.dataset.tw = stepFont(); el._tw = fill; };
+/** Слова со ступенькой, собранные другим шрифтом, получают знаки выбранного. Вызывается и после каждой смены экрана (fitArabic). */
+export function retuneArabic() {
+  const f = stepFont();
+  for (const el of document.querySelectorAll(`[data-tw]:not([data-tw="${f}"])`)) if (el._tw) { el.dataset.tw = f; el.replaceChildren(); el._tw(); }
+}
 
 /** Арабский текст. Разметка таджвида [код…] раскрашивается, если colors=true. */
 export function ar(text, { cls = "", colors = true, tag = "span", size } = {}) {
   if (loneYa(text)) cls = `${cls} ya-dots`.trim(); // буква Йа одна: с точками (см. loneYa)
   const el = h(`${tag}.ar`, { dir: "rtl", lang: "ar", class: cls, style: size ? { "--s": size } : null });
-  // «Кружок, не читается» (U+06DF): в шрифте «Мадина» этого знака нет, тот же кружок в нём, U+0652.
-  text = mushafForm(text.replace(/\u06DF/g, "\u0652"));
   // Знак без буквы (в объяснениях) ставим на чёрточку-татвиль, чтобы он не «падал» на строку
   if (text.length === 1 && isMarkCh(text)) text = "ـ" + text;
-  if (text.includes("[")) arParts(el, parseMarkup(text).map(([t, code]) => [t, code && colors ? `tj r-${code}` : ""]));
-  else el.textContent = text;
+  if (text.includes("[")) return arParts(el, parseMarkup(text).map(([t, code]) => [t, code && colors ? `tj r-${code}` : ""]));
+  // «Кружок, не читается» (U+06DF): в шрифте «Мадина» этого знака нет, тот же кружок в нём, U+0652.
+  const fill = () => { el.textContent = mushafForm(text.replace(/\u06DF/g, "\u0652")); };
+  if (hasStep(text)) stepped(el, fill);
+  fill();
   return el;
 }
 
 /** Слово из кусочков [текст, класс]: кусочки с классом, в <span> (цвет правила, подсветка). */
 export function arParts(el, parts) {
+  if (!el._tw && parts.some(([t]) => hasStep(t))) stepped(el, () => arParts(el, parts));
   // соседние кусочки с одним классом: одним узлом. Safari (iPhone) соединяет буквы через границу <span>, но не через
   // границу двух текстовых узлов: «ٱلرَّحِيمِ» без цвета рассыпался на «الرحى م» (снимок с iPhone, 2026-10-31)
   const runs = [];
@@ -100,6 +118,7 @@ const FIT_EL = ".ar:not(.inline):not(.verses .ar):not(.uh-ar .ar)";
 const FIT_STOP = ".card, .modal, .lp-content, .sheet-in, .page, #view";
 const px = (v) => parseFloat(v) || 0;
 export function fitArabic(root = document.body) {
+  retuneArabic();
   // в фильмах кино-режима размеры заданы сценой, а наклейки повёрнуты и двигаются: их не трогаем
   // 3.0: неподвижная часть фильма (карточка с примерами .kc-show) подгоняется как обычная карточка
   const els = [...root.querySelectorAll(FIT_EL)].filter((el) => !el.closest(".kf") || el.closest(".kc-show"));

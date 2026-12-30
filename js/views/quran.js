@@ -2,7 +2,7 @@
 // с таджвидом, пословным аудио, чтецом и автопрокруткой.
 import { h, ar, icon, tr, modal, toast, plural, rich, sizeButton, keep, confetti } from "../ui.js";
 import { g } from "../speech.js";
-import { loadSurahs, loadSurah, surahMeta, wordKey, RECITERS, reciterOf, EDITION_NOTE } from "../data.js";
+import { loadSurahs, loadSurah, surahMeta, wordKey, shownWord, RECITERS, reciterOf, EDITION_NOTE } from "../data.js";
 import { ROOT } from "../env.js";
 import { RULES, LEGEND, plain, rulesIn } from "../rules.js";
 import { translit, stripStops } from "../arabic.js";
@@ -167,13 +167,14 @@ function surahScrub(box, list) {
 }
 
 // ---------- Всплывающее окно слова ----------
-function wordPop(s, a, wi, w, meta, page) {
+function wordPop(s, a, wi, data, meta, page) {
+  const w = data.v[a - 1][0][wi];
   const codes = rulesIn(w);
   const p = plain(w);
   const t = translit(p);
   playWord(wordKey(s, a, wi + 1));
   modal(h("div.word-pop", null,
-    h("div.wp-ar", null, ar(stripStops(w), { colors: true })),
+    h("div.wp-ar", null, ar(stripStops(shownWord(data, a, wi)), { colors: true })),
     h("div.wp-tr", null, tr(t)),
     h("div.wp-ref", null, `${meta.ru}, аят ${a}, слово ${wi + 1}`),
     h("div.row.center.gap", null,
@@ -203,11 +204,11 @@ export function renderVerses(s, data, meta, { mode = "mushaf", colors = true, tr
     const page = v[4]?.[0];
     if (pages && page && page !== lastPage) { el.append(pageMark(page, v[5], s, a)); if (split) into = null; }
     lastPage = page;
-    const words = v[0].map((w, wi) => {
+    const words = v[0].map((_, wi) => {
       const hide = hifz && (hifz >= 3 || (a * 5 + wi * 2) % 3 < hifz);
-      const b = h("span.qw", { role: "button", tabindex: "0", "data-wi": wi, class: hide ? "hid" : "" }, ar(w, { colors, tag: "span" }));
+      const b = h("span.qw", { role: "button", tabindex: "0", "data-wi": wi, class: hide ? "hid" : "" }, ar(shownWord(data, a, wi), { colors, tag: "span" }));
       // скрытое слово: первое нажатие открывает его, следующее, карточку слова
-      const open = () => { if (b.classList.contains("hid") && !b.classList.contains("shown")) { b.classList.add("shown"); return; } wordPop(s, a, wi, w, meta, page); };
+      const open = () => { if (b.classList.contains("hid") && !b.classList.contains("shown")) { b.classList.add("shown"); return; } wordPop(s, a, wi, data, meta, page); };
       b.addEventListener("click", open);
       b.addEventListener("keydown", (e) => e.key === "Enter" && open());
       return b;
@@ -955,7 +956,7 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
     if (listening) stop();
     navigator.vibrate?.(12);
     eatClicks();
-    wordPop(x.p.s, x.a, wi, x.p.data.v[x.a - 1][0][wi], x.p.meta, pageOf(x));
+    wordPop(x.p.s, x.a, wi, x.p.data, x.p.meta, pageOf(x));
   };
   scroller.addEventListener("pointerdown", (e) => {
     const w = e.target.closest?.(".qw");

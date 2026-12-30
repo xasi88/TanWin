@@ -4,9 +4,9 @@ import { preferred, seen as seenPick } from "./prefer.js";
 import { build, quiz, ruleIndex, stepForKey } from "./exercises.js";
 import { g, you } from "./speech.js";
 import { byId, forms, POINTS, ZONES, LETTERS } from "./letters.js";
-import { letterExamples, lessonWords, words, minimalPairs, loadSurah, wordKey, rareExamples, bank, alifMaddExamples, husarySpan, RECITERS, reciterOf } from "./data.js";
+import { letterExamples, lessonWords, words, minimalPairs, loadSurah, wordKey, rareExamples, bank, alifMaddExamples, husarySpan, shownIn, shownWord, RECITERS, reciterOf } from "./data.js";
 import { RULES, plain, rulesIn, onlyRule, causeMarkup, CAUSE_CODES, CAUSE_NOTE, SPAN_CODES } from "./rules.js";
-import { M, syllRu, stripStops, waqfKind, WAQF_WHY } from "./arabic.js";
+import { M, tanwinForm, syllRu, stripStops, waqfKind, WAQF_WHY } from "./arabic.js";
 import { diagram } from "./diagram.js";
 import { playWord, playAyah, playSpan, stop, sfx, canRecord, startRecording, stopRecording, cancelRecording, envelope, playUrl, playLetter, playSyll } from "./audio.js";
 import { letterIntro, letterForms, harakatTiles, syllTile, blendCard, blendsFor, playAllVowels, spellNote, V3, SYLL_IDS, quranWordCard } from "./syllables.js";
@@ -96,7 +96,7 @@ function ruleCard(code) {
   ruleExamples(code, 4, keep).then((xs) => exBox.replaceChildren(...xs.map((x) => {
     const key = wordKey(x.s, x.a, x.wi + 1);
     const c = causeOf(x, code);
-    const text = c ? c.d + (c.next ? " " + c.next : "") : onlyRule(x.w, code);
+    const text = c ? shownIn(x, x.wi, c.d) + (c.next ? " " + shownIn(x, x.wi + 1, c.next) : "") : shownIn(x, x.wi, onlyRule(x.w, code));
     const b = h("button.word-chip.rule-ex", { type: "button" }, ar(stripStops(text)), h("span.ref", null, `${x.s}:${x.a}`));
     b.addEventListener("click", () => madd ? playSpan(x.s, x.a, x.wi, x.wi + (c?.next ? 1 : 0), { seg: x.seg, long: code === "x" })
       : playWord(key, c?.next ? { onEnd: () => playWord(wordKey(x.s, x.a, x.wi + 2)) } : {}));
@@ -116,10 +116,11 @@ const causeOf = (x, code) => causeMarkup(x.w, x.words?.[x.wi + 1], code);
 // Пример в карточках 2.0: слово (или два слова, если хамза в следующем) звучит по нажатию.
 // Слова из одного аята подряд звучат куском аята голосом Хусари: так слышно правило на стыке слов и длину мадда.
 // solo: записью отдельного слова, как в начале чтения (хамзат-уль-васль звучит только так).
+// Танвин в отрывке из двух слов как в мусхафе; after: первая буква слова, которое идёт в аяте после отрывка. Слово одно: танвин обычный.
 function exChip(x) {
   const ws = Array.isArray(x) ? x : [x];
   const b = h("button.word-chip.case-ex", { type: "button", "aria-label": "Послушать" },
-    ar(ws.map((w) => w.d).join(" ")), h("span.wc-ico", null, icon("vol", { size: 16 })));
+    ar(ws.map((w, i) => tanwinForm(w.d, ws[i + 1]?.d ?? w.after)).join(" ")), h("span.wc-ico", null, icon("vol", { size: 16 })));
   const k = ws.map((w) => w.a.split("_").map(Number));
   const one = !ws.some((w) => w.solo) && k.every(([s, a, w], i) => s === k[0][0] && a === k[0][1] && w === k[0][2] + i);
   const play = (i) => playWord(ws[i].a, i + 1 < ws.length ? { onEnd: () => play(i + 1) } : {});
@@ -154,8 +155,8 @@ async function verseBlock(key, { tapWords = false } = {}) {
   const v = d.v[a - 1];
   const colors = store.get().settings.tajweed;
   const box = h("div.verse-block", { dir: "rtl" });
-  v[0].forEach((w, i) => {
-    const b = h("button.vb-word", { type: "button" }, ar(w, { colors }));
+  v[0].forEach((_, i) => {
+    const b = h("button.vb-word", { type: "button" }, ar(shownWord(d, a, i), { colors }));
     b.addEventListener("click", () => { playWord(wordKey(s, a, i + 1)); b.classList.add("seen"); });
     box.append(b);
   });

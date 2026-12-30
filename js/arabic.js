@@ -311,9 +311,27 @@ export function levelOf(f) {
   return "full";
 }
 
+// ---------- Танвин как в мусхафе (3.7.0) ----------
+// Две чёрточки ровно (ـٌ): дальше горловая буква или хамзат-уль-васль, «н» звучит ясно. Ступенькой (ـࣱ): дальше другая буква,
+// там идгам или ихфа. Перед ب в тексте уже стоит маленькая мим (ـُۢ). В конце аята решает первая буква следующего аята.
+// Данные хранят один вид (ـً ـٌ ـٍ): по нему считаются транскрипция и правила. Ступенька появляется только при выводе на экран.
+// Сверено с мусхафом Комплекса короля Фахда: все 8893 танвина (tools/quran-check.mjs, образец tools/qdata/tanvin.txt).
+const STEP = { [M.FATHATAN]: "\u08F0", [M.DAMMATAN]: "\u08F1", [M.KASRATAN]: "\u08F2" };
+const CLOSED = Object.fromEntries(Object.entries(STEP).map(([a, b]) => [b, a]));
+const STEP_RE = /[\u08F0-\u08F2]/g;
+const CLEAR_NEXT = new Set([..."ءأإؤئآاٱهعحغخب"]);
+/** Слово аята для показа: танвин ступенькой, если этого требует следующее слово next (можно с разметкой цветов). Нет next: слово отдельно, как есть. */
+export function tanwinForm(w, next) {
+  const first = next && next.replace(/\[[a-zA-Z]/g, "").match(/[ء-غف-يٱ]/)?.[0];
+  return !first || CLEAR_NEXT.has(first) ? w : w.replace(/[\u064B-\u064D]/g, (c) => STEP[c]);
+}
+export const hasStep = (s) => /[\u08F0-\u08F2]/.test(s);
+/** Ступенька знаками другого набора (map) или обычным танвином. */
+export const mapStep = (s, map = CLOSED) => s.replace(STEP_RE, (c) => map[c]);
+
 // ---------- Связность букв через границу <span> (см. checkShaping в ui.js; этим же пользуется tools/pages.mjs) ----------
 export const ZWJ = "‍";
-export const isMarkCh = (c) => /[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۤۧۨ-ۭ]/.test(c);
+export const isMarkCh = (c) => /[ؐ-ًؚ-ٰٟۖ-ۜ۟-۪ۤۧۨ-ۭ\u08F0-\u08F2]/.test(c);
 /** Одна буква Йа (с огласовками, на чёрточке, в форме буквы), без других букв. Шрифт «Мадина» пишет её отдельно и в конце слова
  *  без точек, как в мусхафе; в азбуке, вопросах и слогах её показываем с точками (класс ya-dots), иначе ученик путает её с ى. */
 export const loneYa = (s) => [...s].filter((c) => !isMarkCh(c) && c !== "ـ" && c !== ZWJ).join("") === "ي";

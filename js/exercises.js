@@ -2,7 +2,7 @@
 // { kind, key, prompt(): Node, options?: [{node(), correct, label}], layout, play?(), explain?, after?(): Node, custom?(api): Node }
 import { LETTERS, byId, byChar, SHAPE_FAMILIES, SOUND_PAIRS, HEAVY, forms, ZONES, POINTS } from "./letters.js";
 import { syllRu, clusters, M, translit, analyze, stripStops, waqfTr, waqfKind, WAQF_WHY, naturalMadd } from "./arabic.js";
-import { words, lessonWords, letterExamples, minimalPairs, loadSurah, bank, rareExamples, husarySpan } from "./data.js";
+import { words, lessonWords, letterExamples, minimalPairs, loadSurah, bank, rareExamples, husarySpan, wordAfter, shownIn } from "./data.js";
 import { RULES, parseMarkup, plain, rulesIn, causeMarkup, NEXT_CODES, SPAN_CODES } from "./rules.js";
 import { SURAH_PATH, knownLetters } from "./course.js";
 import { h, ar, arParts, tr, icon, shuffle, pick, sample, wordChip, rich } from "./ui.js";
@@ -394,7 +394,7 @@ export async function ruleIndex() {
   if (IDX) return IDX;
   const out = [];
   const surahs = await Promise.all(SURAH_PATH.map((s) => loadSurah(s).then((d) => [s, d])));
-  for (const [s, d] of surahs) d.v.forEach((v, ai) => v[0].forEach((w, wi) => out.push({ s, a: ai + 1, wi, w, words: v[0], codes: rulesIn(w), seg: v[2] })));
+  for (const [s, d] of surahs) d.v.forEach((v, ai) => v[0].forEach((w, wi) => out.push({ s, a: ai + 1, wi, w, words: v[0], codes: rulesIn(w), seg: v[2], after: wordAfter(d, ai + 1) })));
   IDX = out;
   return out;
 }
@@ -423,7 +423,7 @@ G.ruleSpot = async (o) => {
   const idx = await ruleIndex();
   // аяты, где правило есть, но не во всех словах, и аят не слишком длинный
   const verses = new Map();
-  for (const x of idx) { const k = x.s + ":" + x.a; if (!verses.has(k)) verses.set(k, { s: x.s, a: x.a, words: x.words, seg: x.seg }); }
+  for (const x of idx) { const k = x.s + ":" + x.a; if (!verses.has(k)) verses.set(k, { s: x.s, a: x.a, words: x.words, seg: x.seg, after: x.after }); }
   const cand = [...verses.values()].filter((v) => (!o.surah || v.s === o.surah) && (v.hits = ruleHits(v.words, o.code, o.surah ? SURAH_MAX : 9)));
   return sample(cand, o.n).map((v) => ({ kind: "ruleSpot", key: "R:" + o.code,
     prompt: () => promptText(`Нажмите на слово, где есть **«${RULES[o.code].name}»**`, RULES[o.code].short),
@@ -432,13 +432,13 @@ G.ruleSpot = async (o) => {
       const box = h("div.verse-tap", { dir: "rtl" });
       v.words.forEach((w, wi) => {
         const has = v.hits[wi];
-        const b = h("button.vt-word", { type: "button" }, ar(stripStops(plain(w))));
+        const b = h("button.vt-word", { type: "button" }, ar(stripStops(plain(shownIn(v, wi)))));
         b.addEventListener("click", () => {
           if (box.classList.contains("answered")) return;
           box.classList.add("answered");
           v.words.forEach((ww, j) => {
             const bb = box.children[j];
-            if (v.hits[j]) { bb.replaceChildren(ar(stripStops(onlyRule(ww, o.code, v.words[j + 1])))); bb.classList.add("hit"); }
+            if (v.hits[j]) { bb.replaceChildren(ar(stripStops(shownIn(v, j, onlyRule(ww, o.code, v.words[j + 1]))))); bb.classList.add("hit"); }
           });
           if (!has) b.classList.add("miss");
           // мадд и правила на стыке слов звучат куском аята голосом Хусари, со следующим словом (js/data.js → husarySpan)
@@ -494,8 +494,8 @@ function ruleSnippet(x, code, { colors = false } = {}) {
   if (cross && next) seq.push([next, x.wi + 1, true]);
   // мадд и правила на стыке: любое слово отрывка проигрывает весь отрывок куском аята голосом Хусари
   const span = () => playSpan(x.s, x.a, seq[0][1], seq[seq.length - 1][1], { seg: x.seg, long: code === "x" });
-  for (const [w, wi, main] of seq) {
-    const el = arParts(h("span.sn-word"), parseMarkup(stripStops(w)).map(([t, c]) => [t, c === code && main ? (colors ? `tj r-${c}` : "hl") : ""]));
+  for (const [, wi, main] of seq) {
+    const el = arParts(h("span.sn-word"), parseMarkup(stripStops(shownIn(x, wi))).map(([t, c]) => [t, c === code && main ? (colors ? `tj r-${c}` : "hl") : ""]));
     const b = h("button.sn-btn", { type: "button", "aria-label": "Послушать" }, h("span.ar", { dir: "rtl", lang: "ar" }, el));
     b.addEventListener("click", () => (SPAN_CODES.has(code) ? span() : playWord(wkey(x, wi))));
     box.append(b);
@@ -538,8 +538,8 @@ G.nunRule = async (o) => {
     const name = NAMES[k];
     const box = () => {
       const b = h("div.snippet", { dir: "rtl" });
-      [[x.w, x.wi], [x.words[x.wi + 1], x.wi + 1]].forEach(([w, wi], j) => {
-        const parts = parseMarkup(stripStops(w));
+      [x.wi, x.wi + 1].forEach((wi, j) => {
+        const parts = parseMarkup(stripStops(shownIn(x, wi)));
         const el = arParts(h("span.sn-word"), parts.map(([t], i) => [t, (j === 0 && i === parts.length - 1) || (j === 1 && i === 0 && k !== "izhar") ? "hl" : ""]));
         const btn = h("button.sn-btn", { type: "button" }, h("span.ar", { dir: "rtl", lang: "ar" }, el));
         btn.addEventListener("click", () => playSpan(x.s, x.a, x.wi, x.wi + 1, { seg: x.seg })); // правило на стыке: оба слова куском аята
@@ -593,8 +593,8 @@ G.allahLam = async (o) => {
     const [x, v] = pick(i % 2 ? heavy : light) || pick(list);
     const snippet = () => {
       const b = h("div.snippet", { dir: "rtl" });
-      const seq = x.wi > 0 ? [[x.words[x.wi - 1], x.wi - 1], [x.w, x.wi]] : [[x.w, x.wi]];
-      seq.forEach(([w, wi]) => { const btn = h("button.sn-btn", { type: "button" }, ar(stripStops(plain(w)))); btn.addEventListener("click", () => playWord(wkey(x, wi))); b.append(btn); });
+      const seq = x.wi > 0 ? [x.wi - 1, x.wi] : [x.wi];
+      seq.forEach((wi) => { const btn = h("button.sn-btn", { type: "button" }, ar(stripStops(plain(shownIn(x, wi))))); btn.addEventListener("click", () => playWord(wkey(x, wi))); b.append(btn); });
       return h("div.q-center", null, b, h("div.verse-ref", null, `Сура ${x.s}, аят ${x.a}`));
     };
     return withOpts({ kind: "allahLam", key: "R:allah", layout: "grid2",
