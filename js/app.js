@@ -136,9 +136,10 @@ const FULLSCREEN = /^\/(learn|surah|practice|welcome|read|juz|page|mark)/;
 const STUDY = /^\/(learn|surah|practice|welcome)/;
 
 let routing = 0;
-async function route() {
+async function route(e) {
   const my = ++routing;
-  stop();
+  const again = e?.type === "tanwin-cloud", top = scrollY; // тот же экран с прогрессом другого устройства (js/cloud.js): прокрутка и звук остаются
+  if (!again) stop();
   store.sync(); // другая вкладка могла что-то записать: новый экран рисуем по свежим данным
   const path = location.hash.replace(/^#/, "") || "/";
   // 3.0 (решение автора 2026-10-25): новичок сразу видит «Путь» и меню, знакомство открывается по его выбору (карточка на «Пути»).
@@ -163,6 +164,7 @@ async function route() {
       const el = await fn(...m.slice(1));
       if (my !== routing) return;
       view.replaceChildren(el);
+      if (again) { window.scrollTo(0, top); return; }
       view.classList.remove("view-enter"); void view.offsetWidth; view.classList.add("view-enter");
       if (!full) window.scrollTo(0, 0);
       const name = typeof title === "function" ? title(...m.slice(1)) : title;
@@ -245,6 +247,7 @@ async function start() {
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", applySettings);
   store.on(() => applySettings());
   window.addEventListener("hashchange", route);
+  window.addEventListener("tanwin-cloud", route);
   initTelegram();
   initFullscreen();
   initWake();

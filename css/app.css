@@ -1761,6 +1761,13 @@ a.drill:active { translate: 4px 4px; box-shadow: 0 0 0 var(--edge); }
 .set-label { font-weight: 800; }
 .set-row > div:not(.seg) { flex: 1 1 10rem; }
 .set-sep { border-top: 2.5px dashed var(--line-2); }
+/* Привязка Telegram: число для сверки с ботом (3.5.3). Крупно: его надо запомнить и узнать в Telegram. */
+.link-card { display: grid; gap: 14px; }
+.link-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.link-head > div { display: grid; flex: 1 1 10rem; min-width: 0; }
+.link-num { flex: none; padding: 14px 18px; border: 3px solid var(--edge); border-radius: 20px; background: var(--yellow); color: var(--ink); box-shadow: var(--shadow); font: 800 2.2rem/1 var(--display); }
+.link-steps { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; }
+.link-wait { margin: 0; font-weight: 800; }
 .set-row.col > .set-row > .sp-val { border: 2px solid var(--edge); background: var(--yellow); font-family: var(--display); font-size: .85rem; }
 .size-preview { display: block; padding: 4px 12px; border: 2px dashed var(--line-2); border-radius: 16px; background: var(--card-2); }
 .about p { font-size: .92rem; }

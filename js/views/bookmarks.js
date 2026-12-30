@@ -43,7 +43,7 @@ export function planText(pl) {
   return `${what} · ${pl.days ? WEEK.filter((d) => pl.days.includes(d)).map((d) => WD[d]).join(", ") : "каждый день"}`;
 }
 /** Изменить закладку. */
-export const setMark = (id, fn) => store.set((st) => { const m = (st.marks || []).find((x) => x.id === id); if (m) fn(m); });
+export const setMark = (id, fn) => store.set((st) => { const m = (st.marks || []).find((x) => x.id === id); if (m) { fn(m); m.t = Date.now(); } }); // t: когда меняли; при слиянии двух устройств остаётся поздняя (js/merge.js)
 /** Открыть закладку: с целью, экран цели (только то, что нужно прочесть сегодня), без цели, чтение с этого места. */
 function openMark(m) {
   if (!m.plan) return openRead(m.s, m.a);

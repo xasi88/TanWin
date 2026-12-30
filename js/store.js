@@ -184,7 +184,7 @@ function fileState(text) {
   return { state: upgradeGoals(merge(DEFAULT(), migrate(s))), exported: Date.parse(j.exported) || null };
 }
 /** Другое окно записало прогресс: подхватываем сразу (тема, размер текста, закладки), не дожидаясь своей записи. */
-function sync() { if (pull()) listeners.forEach((f) => f(state)); }
+function sync() { if (pull()) listeners.forEach((f) => f(state, true)); } // true: изменило другое окно
 globalThis.addEventListener?.("storage", (e) => { if (e.key === KEY || e.key === null) sync(); });
 // окно могло «спать» в памяти телефона и пропустить это событие: сверяемся, когда к нему возвращаются
 globalThis.addEventListener?.("pageshow", sync);

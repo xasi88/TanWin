@@ -26,11 +26,34 @@ function each(a, b, pick) {
 }
 const later = (field) => (x, y) => (num(y?.[field]) > num(x?.[field]) ? y : x);
 
-/** Список с полем id: объединение, при совпадении id остаётся запись основной копии. */
+/** Список с полем id: объединение. Одна запись в обеих копиях: остаётся та, которую меняли позже (t), иначе из основной копии. */
 function unionById(main, other) {
   const out = Array.isArray(main) ? copy(main) : [];
-  const ids = new Set(out.map((x) => x && x.id));
-  for (const x of Array.isArray(other) ? other : []) if (x && x.id && !ids.has(x.id)) { out.push(copy(x)); ids.add(x.id); }
+  const at = new Map(out.map((x, i) => [x && x.id, i]));
+  for (const x of Array.isArray(other) ? other : []) {
+    if (!x || !x.id) continue;
+    if (!at.has(x.id)) { at.set(x.id, out.length); out.push(copy(x)); }
+    else if (num(x.t) > num(out[at.get(x.id)].t)) out[at.get(x.id)] = copy(x);
+  }
+  return out;
+}
+
+const day = (d) => Date.parse(d + "T00:00:00Z") / 86400000;
+/** Серия дней: отрезки с двух устройств, которые пересекаются или стоят встык, складываются в один. */
+function unionStreak(a, b) {
+  const best = Math.max(num(a.best), num(b.best));
+  const [x, y] = (b.last || "") > (a.last || "") || (b.last === a.last && num(b.cur) > num(a.cur)) ? [b, a] : [a, b]; // x: поздний
+  let cur = num(x.cur);
+  if (x.last && y.last && cur > 0 && num(y.cur) > 0 && day(y.last) >= day(x.last) - cur) cur = Math.max(cur, day(x.last) - (day(y.last) - num(y.cur)));
+  return { cur, best: Math.max(best, cur), last: x.last || "" };
+}
+/** День чтения на двух устройствах: страницы складываются без повторов, время берётся большее. */
+function unionReading(x, y) {
+  if (!isMap(x)) return y;
+  if (!isMap(y)) return x;
+  const px = Array.isArray(x.pp) ? x.pp : [], py = Array.isArray(y.pp) ? y.pp : [], pp = [...new Set([...px, ...py])].sort((p, q) => p - q);
+  const out = { ...x, ms: Math.max(num(x.ms), num(y.ms)), pages: pp.length + Math.max(num(x.pages) - px.length, num(y.pages) - py.length) };
+  if (pp.length) out.pp = pp;
   return out;
 }
 
@@ -47,20 +70,20 @@ export function mergeStates(a, b, aAt = 0, bAt = 0) {
   s.xp = Math.max(num(a.xp), num(b.xp));
   s.days = each(main.days, other.days, (x, y) => Math.max(num(x), num(y)));
   s.sessions = each(main.sessions, other.sessions, (x, y) => Math.max(num(x), num(y)));
-  const sa = isMap(a.streak) ? a.streak : {}, sb = isMap(b.streak) ? b.streak : {};
-  const lastSt = (sb.last || "") > (sa.last || "") ? sb : (sa.last || "") > (sb.last || "") ? sa : num(sb.cur) > num(sa.cur) ? sb : sa;
-  s.streak = { cur: num(lastSt.cur), best: Math.max(num(sa.best), num(sb.best), num(lastSt.cur)), last: lastSt.last || "" };
+  s.streak = unionStreak(isMap(a.streak) ? a.streak : {}, isMap(b.streak) ? b.streak : {});
   s.srs = each(main.srs, other.srs, later("last"));
   s.hard = each(main.hard, other.hard, later("last"));
   s.stats = each(main.stats, other.stats, (x, y) => Math.max(num(x), num(y)));
   s.badges = each(main.badges, other.badges, (x, y) => Math.min(num(x) || num(y), num(y) || num(x))); // награда с первой даты
   s.marks = unionById(main.marks, other.marks);
   s.markGroups = unionById(main.markGroups, other.markGroups);
+  if (isMap(main.reads) || isMap(other.reads)) s.reads = each(main.reads, other.reads, (x, y) => Math.max(num(x), num(y))); // «Сура прочитана»
+  if (isMap(other.reading) && num(other.reading.at) > num(main.reading?.at)) s.reading = copy(other.reading); // место чтения: где читали последним
   if (isMap(main.qread) || isMap(other.qread)) {
     const qa = isMap(main.qread) ? main.qread : {}, qb = isMap(other.qread) ? other.qread : {};
     s.qread = {
       ...copy(qa),
-      days: each(qa.days, qb.days, (x, y) => (num(y?.ms) + num(y?.pages) > num(x?.ms) + num(x?.pages) ? y : x)),
+      days: each(qa.days, qb.days, unionReading),
       goals: Math.max(num(qa.goals), num(qb.goals)),
     };
   }
@@ -70,6 +93,14 @@ export function mergeStates(a, b, aAt = 0, bAt = 0) {
     if (!s.profile.name && other.profile.name) s.profile.name = other.profile.name;
   }
   return s;
+}
+
+/** Одинаковы ли две копии. Порядок полей не важен: у двух устройств он разный. */
+export function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a).filter((k) => a[k] !== undefined), kb = Object.keys(b).filter((k) => b[k] !== undefined);
+  return ka.length === kb.length && ka.every((k) => same(a[k], b[k]));
 }
 
 /** Есть ли в копии что беречь: пройденный урок, сура, опыт или закладка. */
