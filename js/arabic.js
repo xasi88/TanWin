@@ -111,18 +111,22 @@ export function analyze(word) {
     if (bare) {
       // буква без знаков: долгая гласная; «голая» согласная (в мадинском письме: знак идгама/ихфы) или немая
       if (b === "ا" && i > 0 && isTanween(cs[i - 1])) { role[i] = "silent"; f.add("tanweenAlif"); }
+      // هُدًى: буква после танвина сама не звучит. Признаки мадда остаются: по ним слово стоит в уроках о мадде, на остановке здесь долгое «аа»
+      else if (b === "ى" && i > 0 && isTanween(cs[i - 1])) { role[i] = "silent"; f.add("madd"); f.add("maqsura"); }
       else if ((b === "ا" || b === "ى") && (prevV === "a")) { role[i] = "long"; vowel[i] = "a"; f.add("madd"); if (b === "ى") f.add("maqsura"); }
       else if (b === "و" && prevV === "u") { role[i] = "long"; vowel[i] = "u"; f.add("madd"); }
       else if ((b === "ي" || b === "ى") && prevV === "i") { role[i] = "long"; vowel[i] = "i"; f.add("madd"); if (b === "ى") f.add("maqsura"); }
       else if (b === "ا" && i === 0) { role[i] = "consonant"; f.add("muqattaat"); }
-      else if (b !== "ا" && b !== "و" && b !== "ي" && b !== "ى" && !(cs[i + 1] && has(cs[i + 1], M.SHADDA))) { role[i] = "consonant"; vowel[i] = ""; f.add("bareSakin"); prevV = ""; continue; }
+      // و и ي без знаков после фатхи тоже согласные: عَصَوا۟ «Ӏасов», أَو (83:3) «ав». В بِأَييِّكُمُ (68:6) первая йа слита со второй
+      else if (b !== "ا" && b !== "ى" && ((b !== "و" && b !== "ي") || prevV === "a") && !(cs[i + 1] && has(cs[i + 1], M.SHADDA))) { role[i] = "consonant"; vowel[i] = ""; f.add("bareSakin"); prevV = ""; continue; }
       else { role[i] = "silent"; f.add("silent"); }
       if (has(c, M.MADDAH)) f.add("maddah");
       if (role[i] === "long") { prevV = vowel[i]; continue; }
       continue;
     }
     if (isSukun(c) && prevV === "a" && (b === "و" || b === "ي")) f.add("leen");
-    if (b === "ى" && has(c, M.DAGGER)) { role[i] = "long"; vowel[i] = "a"; }
+    // ٱلصَّلَوٰةَ, ٱلرِّبَوٰا۟: вав под маленьким алифом без своей огласовки только подставка, звучит долгое «аа»
+    if ((b === "ى" || (b === "و" && !v && !isSukun(c) && !has(c, M.SHADDA))) && has(c, M.DAGGER)) { role[i] = "long"; vowel[i] = "a"; }
     prevV = isSukun(c) ? "" : v;
   }
   const skel = cs.map((c) => c.b).join("").replace(/[ٱأ]/g, "ا");
@@ -133,9 +137,26 @@ export function analyze(word) {
 // ---------- Транскрипция ----------
 const LONG = { a: "аа", i: "ии", u: "уу" };
 
+// Буквы в начале сур читаются названиями (урок 11.4): الٓمٓ «алиф-ляям-миим»
+const LETTER_NAMES = { "ا": "алиф", "ل": "ляям", "م": "миим", "ص": "соод", "ر": "роо", "ك": "кааф", "ه": "хӀаа", "ي": "йаа", "ع": "Ӏайн", "ط": "тӀоо", "س": "сиин", "ح": "хьаа", "ق": "къооф", "ن": "нуун" };
+/**
+ * С какой гласной начинать слово с «ٱ» (урок 8.2): артикль «а», глагол с постоянной даммой на третьей букве «у», остальные «и».
+ * «и» вопреки дамме на письме: имена ٱسۡمُ, ٱبۡنُ, ٱمۡرُؤٌا۟ и глаголы, где дамма временная, от окончания وا: ٱبۡنُوا۟, ٱمۡشُوا۟, ٱقۡضُوٓا۟, ٱمۡضُوا۟, ٱئۡتُوا۟.
+ */
+const WASL_I = new Set(["سم", "بن", "مر", "مش", "قض", "مض", "ئت"]);
+const SUN = "تثدذرزسشصضطظلن";
+function waslRu(cs) {
+  const n1 = cs[1], n2 = cs[2];
+  // ٱلۡتَقَى: лям с сукуном перед «солнечной» буквой корневая, это глагол (у артикля сукуна здесь не бывает)
+  if (n1?.b === "ل" && !(isSukun(n1) && n2 && SUN.includes(n2.b))) return "а";
+  if (n1 && has(n1, M.SHADDA)) return shortV(n1) === "u" ? "у" : "и"; // ٱتَّقُوا۟, ٱتُّبِعُوا۟: третья буква вторая из удвоенных
+  return n2 && shortV(n2) === "u" && !WASL_I.has(n1.b + n2.b) ? "у" : "и";
+}
+
 /** Русская транскрипция отдельно прочитанного слова. Особые звуки: особыми знаками (см. легенду в приложении). */
 export function translit(word) {
   const { cs, role, f } = analyze(word);
+  if (cs.length && cs.every((c) => LETTER_NAMES[c.b] && !shortV(c) && !isSukun(c) && !has(c, M.SHADDA, M.DAGGER))) return cs.map((c) => LETTER_NAMES[c.b]).join("-");
   let out = "";
   const allah = f.has("allah");
   for (let i = 0; i < cs.length; i++) {
@@ -145,17 +166,15 @@ export function translit(word) {
     if (r === "silent") continue;
     if (r === "space") { out += " "; continue; }
     if (r === "carrier") {
+      if (has(c, M.SMALL_YA2)) { // маленькая йа: إِبۡرَٰهِـۧمَ «ии»; с касрой она согласная: لِّنُحۡــِۧىَ «линухьйийа», وَلِــِّۧىَ «валиййийа»
+        if (shortV(c)) out += (has(c, M.SHADDA) ? "йй" : "й") + "и"; else out = lengthen(out, "i");
+        continue;
+      }
       if (has(c, M.DAGGER, M.MADDAH)) out = lengthen(out, "a");
       if (has(c, "\u06E8")) out += "н"; // маленькая нун: نُـۨجِى (21:88)
       continue;
     }
-    if (r === "wasl") {
-      // начало слова: артикль → «а»; иначе по третьей букве: дамма → «у», иначе «и»
-      const n1 = cs[i + 1], n2 = cs[i + 2];
-      if (n1 && n1.b === "ل") out += "а";
-      else out += n2 && shortV(n2) === "u" ? "у" : "и";
-      continue;
-    }
+    if (r === "wasl") { out += waslRu(cs); continue; }
     if (r === "long") { out = lengthen(out, cs[i].b === "و" ? "u" : (cs[i].b === "ي" || (cs[i].b === "ى" && /[иы]/.test(lastVowel(out)))) ? "i" : "a"); continue; }
     if (r === "consonant" && b === "ا") { out += "а"; continue; }
     // согласный
@@ -167,6 +186,7 @@ export function translit(word) {
     const vv = shortV(c);
     if (shadda && cons && out) out += GEM[cons] ?? cons;
     out += cons;
+    if (has(c, M.SMALL_YA) && has(c, M.KASRA) && has(c, M.FATHA)) { out += vowelRu(b, "i") + "йа"; continue; } // ءَاتَىٰنِۦَ (27:36) «аатаанийа»
     if (isTanween(c)) { out += vowelRu(b, vv) + "н"; continue; }
     if (vv) out += vowelRu(b, vv);
     if (has(c, "\u06EA")) out += "е"; // имала: مَجۡر۪ىٰهَا (11:41), единственная у Хафса
@@ -231,7 +251,7 @@ export function waqfKind(d) {
   // алиф и ى после танвина, алиф с кружком после вава: сами не звучат
   if (i > 0 && (cs[i].b === "ا" || cs[i].b === "ى") && !shortV(cs[i]) && (isTanween(cs[i - 1]) || has(cs[i], M.ZERO))) i--;
   const c = cs[i], v = shortV(c), before = i ? shortV(cs[i - 1]) : "";
-  // يُحۡــِۧىَ, ءَاتَىٰنِۦَ: чтение с маленькой йа перед огласовкой translit пишет неполно, поэтому и остановку не показываем
+  // يُحۡــِۧىَ, ءَاتَىٰنِۦَ: маленькая йа с огласовкой. На 27:36 остановка у Хафса бывает двух видов, поэтому подписи нет
   if ((i && has(cs[i - 1], M.SMALL_YA2)) || (has(c, M.SMALL_YA) && has(c, M.FATHA))) return null;
   if (c.b === "ا" && has(c, M.ZERO_OVAL)) return "oval";
   if (role[i] === "long" || (role[i] === "carrier" && has(c, M.DAGGER))) return "long";
@@ -248,7 +268,7 @@ export function waqfTr({ d, tr }) {
   switch (waqfKind(d)) {
     case null: return null;
     case "ta": return tr.replace(/т[аиу]н?$/, "хӀ");
-    case "an": return tr.replace(/([ао])н(?:аа)?$/, "$1$1"); // «наа»: так translit пишет هُدًى
+    case "an": return tr.replace(/([ао])н$/, "$1$1");
     case "tan": return tr.replace(/[уиы]н$/, "");
     case "sila": return tr.replace(/(уу|ии)$/, "");
     case "madd": return tr.replace(/ва$/, "у").replace(/([иы])йа$/, "$1$1");

@@ -1,5 +1,5 @@
 // Плеер урока: карточки теории, упражнения, повтор ошибок, итог.
-import { h, ar, rich, tr, icon, wordChip, cardTr, playBtn, toast, confetti, ring, shuffle, sample, plural, modal, mixed, sizeButton, skipBtn } from "./ui.js";
+import { h, ar, rich, tr, icon, wordChip, cardTr, playBtn, toast, confetti, ring, shuffle, sample, plural, modal, mixed, sizeButton, skipBtn, confirmBox } from "./ui.js";
 import { preferred, seen as seenPick } from "./prefer.js";
 import { build, quiz, ruleIndex, stepForKey } from "./exercises.js";
 import { g, you } from "./speech.js";
@@ -8,12 +8,13 @@ import { letterExamples, lessonWords, words, minimalPairs, loadSurah, wordKey, r
 import { RULES, plain, rulesIn, onlyRule, causeMarkup, CAUSE_CODES, CAUSE_NOTE, SPAN_CODES } from "./rules.js";
 import { M, syllRu, stripStops, waqfKind, WAQF_WHY } from "./arabic.js";
 import { diagram } from "./diagram.js";
-import { playWord, playAyah, playSpan, stop, sfx, canRecord, startRecording, stopRecording, envelope, playUrl, playLetter, playSyll } from "./audio.js";
+import { playWord, playAyah, playSpan, stop, sfx, canRecord, startRecording, stopRecording, cancelRecording, envelope, playUrl, playLetter, playSyll } from "./audio.js";
 import { letterIntro, letterForms, harakatTiles, syllTile, blendCard, blendsFor, playAllVowels, spellNote, V3, SYLL_IDS, quranWordCard } from "./syllables.js";
 import { knownLetters, UNITS, ALL_LESSONS } from "./course.js";
 import { isInstalled } from "./install.js";
 import { store, addXp, srsSeen, finishLesson, dayGoal, todayDone, hardSeen, lessonDone } from "./store.js";
 import { track } from "./usage.js";
+import { guardBack } from "./leave.js";
 import { lessonVoice, weakSpots, guideFor, guideKind } from "./tutor.js";
 import { applySkip } from "./path.js";
 import { cardFilm } from "./kino/cards.js";
@@ -274,7 +275,11 @@ function speakStep(step, api) {
   mic.addEventListener("click", async () => {
     if (!canRecord()) { track("speech_used", { Микрофон: "не поддерживается" }); return; }
     if (!recording) {
-      try { stop(); await startRecording(); recording = true; mic.classList.add("rec"); status.textContent = you("Идёт запись… нажмите ещё раз, чтобы остановить"); }
+      try {
+        stop();
+        if (!await startRecording({ onCancel: () => { recording = false; mic.classList.remove("rec"); status.textContent = you("Запись остановлена. Нажмите на микрофон и прочитайте слово"); } })) return;
+        recording = true; mic.classList.add("rec"); status.textContent = you("Идёт запись… нажмите ещё раз, чтобы остановить");
+      }
       catch { status.textContent = you("Нет доступа к микрофону. Разрешите его в настройках браузера."); }
     } else {
       const r = await stopRecording(); recording = false; mic.classList.remove("rec");
@@ -400,8 +405,32 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
   const xpEl = h("span.lp-xp", null, icon("nur", { size: 16, fill: true, sw: 1 }), h("b", null, "0"));
   const comboEl = h("span.lp-combo");
   const exitBtn = h("button.icon-btn", { type: "button", "aria-label": "Выйти из урока" }, icon("close"));
-  exitBtn.addEventListener("click", async () => {
-    if (idx === 0 || await (await import("./ui.js")).confirmBox("Выйти из урока?", "Прогресс этого урока не сохранится.", "Выйти", "Остаться")) { stop(); onExit?.(null); }
+  // Крестик и «Назад» телефона спрашивают одинаково (3.6.0). Терять нечего (первый экран, итог): выходим сразу, без вопроса.
+  // До 3.6.0 «Назад» выходил молча, а крестик на итоге пугал «не сохранится», хотя урок уже сохранён (аудит 2026-12-30). Сверка: tools/audit/leave-check.mjs
+  let over = null, asking = false; // over: итог урока, его получает onExit
+  const here = location.hash;
+  const leave = (res) => { free(); document.removeEventListener("keydown", onKey); stop(); cancelRecording(); onExit?.(res); };
+  const sure = async () => {
+    if (idx === 0 || over) return true;
+    if (asking) return false;
+    asking = true;
+    const [what, text] = isTest ? ["проверки", "Проверка не закончена. В следующий раз она начнётся сначала."]
+      : id ? ["урока", "Урок не закончен. В следующий раз он начнётся сначала."]
+      : ["тренировки", "Ваши ответы уже сохранены. Нур и цель дня засчитываются только в конце."];
+    const yes = await confirmBox(`Выйти из ${what}?`, text, "Выйти", "Остаться");
+    asking = false;
+    return yes;
+  };
+  exitBtn.addEventListener("click", async () => { if (await sure()) leave(over); });
+  // «Назад» уже сменил адрес: возвращаем адрес урока (экран не тронут) и спрашиваем. Открыто окно: «Назад» закрывает его, как в других приложениях.
+  const free = guardBack(() => {
+    if (location.hash === here) return false;
+    if (!shell.isConnected || idx === 0 || over) { free(); return false; }
+    history.pushState(null, "", here);
+    const open = [...document.querySelectorAll("#modal-root .modal-wrap:not(.out)")].pop();
+    if (open) open.click();
+    else sure().then((yes) => { if (yes) { free(); history.back(); } });
+    return true;
   });
   const stage = h("div.lp-stage");
   stage.addEventListener("kf:beat", (e) => mark(e.detail));
@@ -410,7 +439,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
   // Кнопка стоит в верхней панели на месте счётчика нура: нур всё равно виден на итоге урока.
   let fromWelcome = false;
   try { fromWelcome = !!sessionStorage.getItem("tanwin.fromWelcome"); sessionStorage.removeItem("tanwin.fromWelcome"); } catch {}
-  const homeBtn = fromWelcome ? skipBtn(() => { stop(); onExit?.(null); }, { cls: "lp-home", label: isTest ? "Пропустить проверку и перейти на главную" : "Пропустить урок и перейти на главную" }) : null;
+  const homeBtn = fromWelcome ? skipBtn(() => leave(null), { cls: "lp-home", label: isTest ? "Пропустить проверку и перейти на главную" : "Пропустить урок и перейти на главную" }) : null;
   const shell = h("div.lesson", { class: [isTest ? "test" : "", kino ? "kino" : ""].join(" ") },
     h("header.lp-top", null, exitBtn, h("div.lp-bar", null, bar), comboEl, homeBtn || xpEl, sizeButton()),
     stage, sheet);
@@ -438,6 +467,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
 
   function go() {
     stop();
+    cancelRecording();
     sheet.classList.remove("show", "ok", "bad");
     sheet.replaceChildren();
     idx++;
@@ -566,6 +596,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
       { [isSurah ? "Сура" : id ? "Урок" : "Тренировка"]: id ? `${id}. ${title}` : title, "Точность, %": pct, "Впервые": res.first ? "да" : "нет" });
     sfx.finish();
     if (passed) confetti(res.stars === 3 ? 110 : 60);
+    over = { passed, pct, events };
     const st = passed ? res.stars : 0;
     const goal = dayGoal(), done = todayDone();
     const note = voice.resultNote({ passed, first: res.first, pct });
@@ -596,7 +627,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
       !weakText && mistakes.some((m) => m.key) && !isTest ? h("p.muted.small", null, "Темы с ошибками чаще появятся в «Практике»: так они запомнятся лучше.") : null,
       h("div.lp-actions", null,
         !passed ? h("button.btn.secondary.wide", { type: "button", onclick: () => playLesson(root, { id, title, steps, isTest, onExit, isSurah, lesson, kino }) }, "Ещё раз") : null,
-        h("button.btn.primary.wide", { type: "button", onclick: () => onExit?.({ passed, pct, events }) }, "Продолжить", icon("right", { size: 18 })))));
+        h("button.btn.primary.wide", { type: "button", onclick: () => leave(over) }, "Продолжить", icon("right", { size: 18 })))));
     sheet.classList.remove("show");
     bar.style.width = "100%";
     if (events.includes("level")) setTimeout(() => sfx.level(), 900);

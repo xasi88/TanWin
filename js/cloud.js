@@ -6,7 +6,7 @@
 import { store } from "./store.js";
 import { inTelegram, initData } from "./tg.js";
 import { mergeStates, hasProgress, same } from "./merge.js";
-import { toast } from "./ui.js";
+import { toast, h, modal } from "./ui.js";
 import { APP_VERSION } from "./version.js";
 
 const BOT = "https://tanwin-bot.gmarbigm.workers.dev";
@@ -25,6 +25,14 @@ function readMeta() {
 }
 const saveMeta = () => { const raw = JSON.stringify(meta); try { localStorage.setItem(META, raw); metaRaw = raw; } catch {} };
 readMeta();
+// Чей прогресс на этом устройстве (3.6.0): { uid, syncedAt, localAt }. Остаётся и после «Отвязать»: иначе прогресс одного человека
+// уходил в облако другого, который привязал свой Telegram на том же планшете (аудит 2026-12-30).
+const OWNER = "tanwin.owner";
+const owner = () => { try { return JSON.parse(localStorage.getItem(OWNER)) || {}; } catch { return {}; } };
+const setOwner = (o) => { try { localStorage.setItem(OWNER, JSON.stringify(o)); } catch {} };
+/** Запись о сверке вот-вот сотрут: запомнить, чья она и где остановилась. */
+const keepOwner = () => { if (meta.uid) setOwner({ uid: meta.uid, syncedAt: meta.syncedAt, localAt: meta.localAt }); };
+if (meta.uid && !owner().uid) keepOwner(); // до 3.6.0 владельца не записывали
 const isLinked = () => !!meta.refresh || inTelegram;
 
 let link = null;
@@ -67,7 +75,7 @@ async function signIn(customToken) {
   idToken = j.idToken; idExp = Date.now() + (Number(j.expiresIn) || 3600) * 1000 - 60000;
   // номер человека есть только внутри пропуска (поле user_id)
   const uid = JSON.parse(atob(j.idToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).user_id;
-  if (meta.uid && meta.uid !== uid) meta = {}; // другой человек Telegram: прошлое слияние не в счёт
+  if (meta.uid && meta.uid !== uid) { keepOwner(); meta = {}; } // другой человек Telegram: прошлое слияние не в счёт
   Object.assign(meta, { uid, refresh: j.refreshToken });
   saveMeta();
 }
@@ -127,7 +135,39 @@ function apply(s, keep) {
 }
 const busyScreen = () => document.body.classList.contains("study") || document.body.classList.contains("fullscreen");
 
-let busy = null, again = false, lastCheck = 0;
+// ---------- Другой человек на том же устройстве ----------
+/** Другой Telegram вошёл здесь впервые: открыть его прогресс или это тот же человек с двумя Telegram. true: сложить. Закрыли окно: не складываем. */
+const askWhose = (s) => new Promise((res) => {
+  const n = Object.values(s.lessons || {}).filter((x) => x?.done).length;
+  let sum = false;
+  modal((close) => h("div.confirm", null,
+    h("h3", null, "Открыть ваш прогресс?"),
+    h("p", null, `На этом устройстве уже учились с другим Telegram${n ? ` (пройдено уроков: ${n})` : ""}. Тот прогресс не пропадёт: он останется здесь отложенным и вернётся, когда тот человек войдёт со своим Telegram.`),
+    h("div.row.end.wrap", null,
+      h("button.btn.primary", { type: "button", onclick: () => close() }, "Открыть мой"),
+      h("button.btn.ghost", { type: "button", onclick: () => { sum = true; close(); } }, "Это тоже я, сложить"))),
+  { onClose: () => res(sum) });
+});
+/** Прогресс на устройстве должен быть вошедшего человека (uid). Чужой откладывается целиком и в облако uid не попадает. */
+async function settle(uid) {
+  const was = owner();
+  store.sync();
+  const s = store.get();
+  if (was.uid === uid) return "";
+  if (!was.uid || !(hasProgress(s) || s.profile?.name)) { setOwner({ uid }); return ""; }
+  if (!store.asideOf(uid) && await askWhose(s)) { setOwner({ uid }); return "sum"; }
+  applying = true;
+  let next;
+  try { next = store.swapPerson(was.uid, uid, { syncedAt: was.syncedAt, localAt: was.localAt }); } finally { applying = false; }
+  if (!next) { toast("На устройстве нет места, чтобы отложить прежний прогресс. Освободите память и откройте TanWin снова.", 7000); throw new Error("облако: прогресс не отложен"); }
+  setOwner({ uid });
+  meta = { ...(meta.uid === uid ? { uid, refresh: meta.refresh } : {}), ...(next.sync || {}), dirty: true };
+  saveMeta();
+  if (!busyScreen()) dispatchEvent(new Event("tanwin-cloud"));
+  return "own";
+}
+
+let busy = null, again = false, lastCheck = 0, whose = "";
 /** Сверка с облаком: взять новое из облака, отдать своё, при правках с двух сторон слить. */
 export function sync() {
   if (busy) { again = true; return busy; }
@@ -138,6 +178,7 @@ export function sync() {
     setStatus("sync");
     lastCheck = Date.now();
     const t = await token();
+    whose = await settle(meta.uid);
     // между чтением и записью успело записать другое устройство: читаем снова и сливаем. Последняя попытка пишет без условия.
     for (let n = 1; !(await round(t, n < 5)); n++);
     setStatus(isLinked() ? "ok" : "off");
@@ -244,18 +285,18 @@ async function waitLink() {
 /** Бот сказал «Да»: входим и сливаем прогресс. */
 async function linked(customToken) {
   link = null; saveLink();
-  meta = {}; saveMeta(); // новая привязка: первая сверка сольёт прогресс устройства и облака
+  keepOwner(); meta = {}; saveMeta(); // новая привязка: первая сверка сольёт прогресс устройства и облака
   for (let n = 0; ; n++) {
     try { await signIn(customToken); break; }
     catch { if (n === 2) { setStatus("off"); toast("Нет связи с облаком. Проверьте интернет и нажмите «Привязать» ещё раз.", 5000); return; } await pause(2000); }
   }
   listen();
   await sync();
-  toast(status === "error" ? "Telegram привязан. Прогресс подтянется, когда появится связь." : "Telegram привязан. Прогресс объединён ✓", 4000);
+  toast(status === "error" ? "Telegram привязан. Прогресс подтянется, когда появится связь." : whose === "own" ? "Telegram привязан. Здесь теперь ваш прогресс ✓" : "Telegram привязан. Прогресс объединён ✓", 4000);
 }
 
 /** Отвязать Telegram на этом устройстве. Прогресс остаётся и здесь, и в облаке. */
-export function unlink() { meta = {}; idToken = ""; clearTimeout(timer); saveMeta(); setStatus("off"); }
+export function unlink() { keepOwner(); meta = {}; idToken = ""; clearTimeout(timer); saveMeta(); setStatus("off"); }
 
 const MINUTA = 60000;
 let started = false, touched = Date.now();
@@ -288,6 +329,9 @@ export function initCloud() {
   if (!isLinked()) return;
   // запись на устройстве была испорчена и заменена чистой (store.js): сначала взять облако и слить, а не стереть его пустым
   if (store.brokenInfo()?.fresh) { delete meta.syncedAt; saveMeta(); }
+  // в Telegram вошёл человек, чей прогресс здесь уже отложен: открываем его сразу, не дожидаясь сети
+  const me = inTelegram ? tgUid() : "", o = owner().uid;
+  if (me && o && o !== me && store.asideOf(me)) { keepOwner(); meta = {}; settle(me).catch(() => {}); }
   listen();
   sync();
 }

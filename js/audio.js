@@ -1,5 +1,5 @@
 // Звук: записи чтецов (слова и аяты), звуки ответов (синтез в браузере) и запись своего голоса.
-import { wordAudioUrl, wordKey, RECITERS, reciterOf, loadSurah, husarySpan, husaryUrl } from "./data.js";
+import { wordAudioUrl, wordKey, RECITERS, reciterOf, loadSurah, husarySpan, husaryUrl, AYAH_END } from "./data.js";
 import { store } from "./store.js";
 import { track } from "./usage.js";
 import { ROOT } from "./env.js";
@@ -93,8 +93,8 @@ export async function playSpan(s, a, from, to = from, { seg = null, long = false
   return word(from);
 }
 export function playAyah(s, a, o = {}) {
-  const rec = RECITERS[reciterOf(store.get().settings.reciter)];
-  return playUrl(rec.url(s, a), { id: `a:${s}:${a}`, rate: store.get().settings.rate || 1, ...o });
+  const who = reciterOf(store.get().settings.reciter);
+  return playUrl(RECITERS[who].url(s, a), { id: `a:${s}:${a}`, rate: store.get().settings.rate || 1, until: AYAH_END[`${who}:${s}:${a}`], ...o });
 }
 
 // ---------- Буквы и слоги (свои записи в audio/letters) ----------
@@ -172,19 +172,26 @@ export const sfx = {
 };
 
 // ---------- Запись своего голоса ----------
-let rec = null;
+// Микрофон работает, только пока человек на этом шаге: ушёл с экрана или свернул приложение: запись выключается (cancelRecording).
+// До 3.6.0 после «Пропустить», крестика и «Назад» микрофон оставался включён (аудит 2026-12-30). Сверка: tools/audit/leave-check.mjs
+let rec = null, asked = 0;
 export const canRecord = () => !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder);
-export async function startRecording() {
+/** Начать запись. null: пока телефон спрашивал разрешение, человек уже ушёл. onCancel: запись прервана не кнопкой, вернуть кнопку в начало. */
+export async function startRecording({ onCancel } = {}) {
+  const my = ++asked;
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
   catch (e) { track("speech_used", { Микрофон: "нет доступа" }); throw e; }
+  const off = () => stream.getTracks().forEach((t) => t.stop());
+  if (my !== asked) { off(); return null; }
   const chunks = [];
-  const mr = new MediaRecorder(stream);
+  let mr;
+  try { mr = new MediaRecorder(stream); } catch (e) { off(); throw e; }
   mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const done = new Promise((res) => { mr.onstop = () => { stream.getTracks().forEach((t) => t.stop()); res(new Blob(chunks, { type: mr.mimeType || "audio/webm" })); }; });
+  const done = new Promise((res) => { mr.onstop = () => { off(); res(new Blob(chunks, { type: mr.mimeType || "audio/webm" })); }; });
   mr.start();
   track("speech_used", { Микрофон: "работает" });
-  rec = { mr, done, t0: Date.now() };
+  rec = { mr, done, off, onCancel, t0: Date.now() };
   return rec;
 }
 export async function stopRecording() {
@@ -195,6 +202,17 @@ export async function stopRecording() {
   return { blob, url: URL.createObjectURL(blob), ms: Date.now() - r.t0 };
 }
 export const isRecording = () => !!rec;
+/** Человек ушёл с шага: микрофон выключается сразу, запись не нужна. Разрешение, которое придёт позже, тоже ничего не включит. */
+export function cancelRecording() {
+  asked++;
+  if (!rec) return;
+  const r = rec; rec = null;
+  if (r.mr.state !== "inactive") r.mr.stop();
+  r.off();
+  r.onCancel?.();
+}
+// приложение свернули или погас экран: записывать некого (пока открыт вопрос о разрешении, записи ещё нет, и он не прерывается)
+document.addEventListener("visibilitychange", () => { if (document.hidden && rec) cancelRecording(); });
 
 /** Огибающая громкости записи: для отрисовки «волны» (n столбиков от 0 до 1). */
 export async function envelope(src, n = 64) {

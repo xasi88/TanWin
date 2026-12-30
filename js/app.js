@@ -1,9 +1,10 @@
 // TanWin: оболочка приложения: маршруты, навигация, тема, офлайн.
+import "./leave.js"; // первым: страж «Назад» слушает смену адреса раньше остальных
 import { inTelegram, initTelegram, tgColors, addToHome } from "./tg.js"; // первым: убирает данные Telegram из адреса до первого экрана
 import { h, $, icon, toast, modal, checkShaping, queueFit, AR_FONTS, arFont } from "./ui.js";
 import { store, streakNow, levelInfo, todayXp, protectStorage, onStorageFail } from "./store.js";
 import { loadBank, loadSurahs, keepLoaded } from "./data.js";
-import { stop, onFail } from "./audio.js";
+import { stop, onFail, cancelRecording } from "./audio.js";
 import { checkBadges, courseProgress, nextTarget, lessonById } from "./path.js";
 import { APP_VERSION } from "./version.js";
 import { canPrompt, install, isInstalled, isStandalone, isIOS, manualHint, whereIcon } from "./install.js";
@@ -139,7 +140,7 @@ let routing = 0;
 async function route(e) {
   const my = ++routing;
   const again = e?.type === "tanwin-cloud", top = scrollY; // тот же экран с прогрессом другого устройства (js/cloud.js): прокрутка и звук остаются
-  if (!again) stop();
+  if (!again) { stop(); cancelRecording(); }
   store.sync(); // другая вкладка могла что-то записать: новый экран рисуем по свежим данным
   const path = location.hash.replace(/^#/, "") || "/";
   // 3.0 (решение автора 2026-10-25): новичок сразу видит «Путь» и меню, знакомство открывается по его выбору (карточка на «Пути»).

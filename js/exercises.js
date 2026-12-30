@@ -151,7 +151,7 @@ G.pairListen = (o) => {
 
 // ================= Махраджи =================
 const ZONE_IDS = Object.keys(ZONES);
-G.zonePick = (o) => cycle(L_ALL.filter((x) => x !== "alif"), o.n).map((id) => {
+G.zonePick = (o) => cycle(Array.isArray(o.letters) ? o.letters : L_ALL.filter((x) => x !== "alif"), o.n).map((id) => {
   const l = byId[id];
   const z = POINTS[l.point].zone;
   return withOpts({ kind: "zonePick", key: "M:" + id, layout: "list",
@@ -181,7 +181,7 @@ G.pointPick = (o) => {
       } };
   });
 };
-G.heavy = (o) => cycle(L_ALL.filter((x) => !["alif", "ra", "lam", "hamza"].includes(x)), o.n).map((id) => {
+G.heavy = (o) => cycle(o.letters || L_ALL.filter((x) => !["alif", "ra", "lam", "hamza"].includes(x)), o.n).map((id) => {
   const l = byId[id];
   const hv = HEAVY.includes(id);
   return withOpts({ kind: "heavy", key: "H:" + id, layout: "grid2",
@@ -207,7 +207,7 @@ G.formWhere = (o, lesson) => {
     }, Object.entries(NAMES).map(([k, t]) => textOpt(t, k === which)));
   });
 };
-G.formPick = (o, lesson) => cycle((o.own && Array.isArray(lesson?.letters) ? lesson.letters : L_ALL).filter((x) => x !== "hamza" && x !== "alif"), o.n).map((id) => {
+G.formPick = (o, lesson) => cycle((o.letters || (o.own && Array.isArray(lesson?.letters) ? lesson.letters : L_ALL)).filter((x) => x !== "hamza" && x !== "alif"), o.n).map((id) => {
   const l = byId[id];
   const f = forms(l);
   const which = pick(l.nc ? ["fin"] : ["ini", "med", "fin"]);
@@ -503,7 +503,7 @@ function ruleSnippet(x, code, { colors = false } = {}) {
   return h("div.q-center", null, box, h("div.verse-ref", null, `Сура ${x.s}, аят ${x.a}`));
 }
 G.ruleName = async (o) => {
-  const items = await pickRuleWords(o.codes, o.n);
+  const items = await pickRuleWords(o.only || o.codes, o.n); // only: о чём вопрос, codes: из чего варианты ответа
   return items.map(({ x, c }) => withOpts({ kind: "ruleName", key: "R:" + c, layout: "list",
     prompt: () => h("div", null, promptText("Какое правило в выделенном месте?"), ruleSnippet(x, c)),
     explain: RULES[c].text, after: () => ruleSnippet(x, c, { colors: true }),
@@ -511,7 +511,7 @@ G.ruleName = async (o) => {
 };
 const COUNT = { n: "2 хараката", p: "2, 4 или 6", o: "4-5 харакатов", u: "4-5 харакатов", x: "6 харакатов" };
 G.maddCount = async (o) => {
-  const items = await pickRuleWords(["n", "p", "o", "u", "x"], o.n);
+  const items = await pickRuleWords(o.only || ["n", "p", "o", "u", "x"], o.n);
   return items.map(({ x, c }) => withOpts({ kind: "maddCount", key: "R:" + c, layout: "grid2",
     prompt: () => h("div", null, promptText("Сколько тянуть выделенный мадд?"), ruleSnippet(x, c)),
     explain: `${RULES[c].name}: ${RULES[c].short}. ${RULES[c].text}`, after: () => ruleSnippet(x, c, { colors: true }),
@@ -531,7 +531,7 @@ G.nunRule = async (o) => {
     for (const c of ["d", "D", "i", "f"]) if (endsNun && parseMarkup(x.w).some(([, cc], i, arr) => cc === c && i === arr.length - 1)) pools[c].push(x);
     if (endsNun && THROAT.includes(plain(next)[0])) pools.izhar.push(x);
   }
-  let kinds = o.only?.includes("izhar") ? ["izhar", "izhar", pick(["d", "i", "f", "D"])] : ["izhar", "d", "D", "i", "f"];
+  const kinds = o.kinds || (o.only?.includes("izhar") ? ["izhar", "izhar", pick(["d", "i", "f", "D"])] : ["izhar", "d", "D", "i", "f"]);
   return cycle(kinds, o.n).map((k) => {
     const x = pick(pools[k]);
     if (!x) return null;
@@ -668,7 +668,7 @@ export function waqfQuestion(w) {
   return { kind, stop, wrong: uniq(wrong).filter((x) => x && x !== stop) };
 }
 const STOPS = [["ۘ", "Обязательная остановка"], ["ۙ", "Здесь не останавливаться"], ["ۚ", "Остановка и продолжение равны"], ["ۖ", "Лучше продолжить"], ["ۗ", "Лучше остановиться"], ["ۛ", "Остановиться на одном из двух мест"]];
-G.stopSign = (o) => cycle(STOPS, o.n).map(([s, meaning]) => withOpts({ kind: "stopSign", key: "S:" + s, layout: "list",
+G.stopSign = (o) => cycle(o.sign ? STOPS.filter((x) => x[0] === o.sign) : STOPS, o.n).map(([s, meaning]) => withOpts({ kind: "stopSign", key: "S:" + s, layout: "list",
   prompt: () => h("div.q-center", null, promptText("Что означает этот знак?"), ar("ـ" + s + "ـ", { cls: "q-big stop-sign" })),
 }, [textOpt(meaning, true), ...sample(STOPS.filter((x) => x[0] !== s), 3).map((x) => textOpt(x[1], false))]));
 
@@ -687,25 +687,30 @@ export function quiz(step) {
 }
 export { G as GENERATORS };
 
-/** Превращает ключ повторения в шаг-упражнение («Практика», разминка в начале урока). */
+/**
+ * Превращает ключ повторения в шаг-упражнение («Практика», разминка в начале урока). Вопрос всегда о той же теме: ответ пишется
+ * в тот же ключ, и просроченная тема гаснет. До 3.6.0 буква, знак или правило брались случайно, и к сотому дню копилось около 80 тем
+ * (аудит 2026-12-30). Сверяет tools/audit/review-check.mjs.
+ */
 export function stepForKey(key) {
   const [t, v] = key.split(":");
   if (t === "L") return { t: "ex", k: pick1(v === "alif" ? ["letterName", "letterPick"] : ["letterName", "letterPick", "listenFirst"]), n: 1, letters: [v] }; // слов «на алиф» нет
   if (t === "M") return { t: "ex", k: pick1(["pointPick", "zonePick"]), n: 1, letters: [v] };
-  if (t === "H") return { t: "ex", k: "heavy", n: 1 };
-  if (t === "F") return { t: "ex", k: "formPick", n: 1 };
-  if (t === "V") return { t: "ex", k: "syllable", n: 1, vowels: v === "mix" ? ["fatha", "kasra", "damma"] : [v] };
+  if (t === "H") return { t: "ex", k: "heavy", n: 1, letters: [v] };
+  if (t === "F") return { t: "ex", k: "formPick", n: 1, letters: [v] };
+  if (t === "V") return v === "mix" ? { t: "ex", k: "match", n: 1, mode: "syllable" } : { t: "ex", k: "syllable", n: 1, vowels: [v] };
   if (t === "W") return { t: "ex", k: pick1(["readWord", "listenWord"]), n: 1, level: v };
   if (t === "P") return { t: "ex", k: "pairListen", n: 1, pairs: [v.split("-")] };
   if (t === "R") {
-    if (v === "izhar") return { t: "ex", k: "nunRule", n: 1 };
+    if (v === "izhar") return { t: "ex", k: "nunRule", n: 1, kinds: ["izhar"] };
     if (v === "allah") return { t: "ex", k: "allahLam", n: 1 };
     if (v === "ra") return { t: "ex", k: "raRule", n: 1 };
     if (v === "l") return { t: "ex", k: "sunMoon", n: 1 };
-    if (["n", "p", "o", "u", "x"].includes(v) && Math.random() < 0.5) return { t: "ex", k: "maddCount", n: 1 };
+    if (v === "k" || v === "j") return { t: "ex", k: "ruleName", n: 1, only: [v], codes: ["j", "k", "D", "d", "f"] }; // в учебных сурах их почти нет: примеры со всего Корана
+    if (["n", "p", "o", "u", "x"].includes(v) && Math.random() < 0.5) return { t: "ex", k: "maddCount", n: 1, only: [v] };
     return { t: "ex", k: "ruleSpot", n: 1, code: v };
   }
-  if (t === "S") return v === "waqf" ? { t: "ex", k: "waqfForm", n: 1 } : { t: "ex", k: "stopSign", n: 1 };
+  if (t === "S") return v === "waqf" ? { t: "ex", k: "waqfForm", n: 1 } : { t: "ex", k: "stopSign", n: 1, sign: v };
   return null;
 }
 const pick1 = (a) => a[Math.floor(Math.random() * a.length)];

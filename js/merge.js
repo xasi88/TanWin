@@ -26,8 +26,11 @@ function each(a, b, pick) {
 }
 const later = (field) => (x, y) => (num(y?.[field]) > num(x?.[field]) ? y : x);
 
-/** Список с полем id: объединение. Одна запись в обеих копиях: остаётся та, которую меняли позже (t), иначе из основной копии. */
-function unionById(main, other) {
+/**
+ * Список с полем id: объединение. Одна запись в обеих копиях: остаётся та, которую меняли позже (t), иначе из основной копии.
+ * gone: следы удалений { id: когда } (3.6.0). Удалённое на одном устройстве не возвращается с другого; правили уже после удаления: остаётся.
+ */
+function unionById(main, other, gone) {
   const out = Array.isArray(main) ? copy(main) : [];
   const at = new Map(out.map((x, i) => [x && x.id, i]));
   for (const x of Array.isArray(other) ? other : []) {
@@ -35,7 +38,7 @@ function unionById(main, other) {
     if (!at.has(x.id)) { at.set(x.id, out.length); out.push(copy(x)); }
     else if (num(x.t) > num(out[at.get(x.id)].t)) out[at.get(x.id)] = copy(x);
   }
-  return out;
+  return out.filter((x) => !(x && gone[x.id] >= (num(x.t) || num(x.at))));
 }
 
 const day = (d) => Date.parse(d + "T00:00:00Z") / 86400000;
@@ -75,8 +78,10 @@ export function mergeStates(a, b, aAt = 0, bAt = 0) {
   s.hard = each(main.hard, other.hard, later("last"));
   s.stats = each(main.stats, other.stats, (x, y) => Math.max(num(x), num(y)));
   s.badges = each(main.badges, other.badges, (x, y) => Math.min(num(x) || num(y), num(y) || num(x))); // награда с первой даты
-  s.marks = unionById(main.marks, other.marks);
-  s.markGroups = unionById(main.markGroups, other.markGroups);
+  const gone = each(main.gone, other.gone, (x, y) => Math.max(num(x), num(y)));
+  if (isMap(main.gone) || isMap(other.gone)) s.gone = gone;
+  s.marks = unionById(main.marks, other.marks, gone);
+  s.markGroups = unionById(main.markGroups, other.markGroups, gone);
   if (isMap(main.reads) || isMap(other.reads)) s.reads = each(main.reads, other.reads, (x, y) => Math.max(num(x), num(y))); // «Сура прочитана»
   if (isMap(other.reading) && num(other.reading.at) > num(main.reading?.at)) s.reading = copy(other.reading); // место чтения: где читали последним
   if (isMap(main.qread) || isMap(other.qread)) {

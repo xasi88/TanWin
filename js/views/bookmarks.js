@@ -56,11 +56,16 @@ function openMark(m) {
 // Закладка: { id, s, a, p, at, name, g, goal }, name, g (группа) и goal (страниц за раз) необязательны. Группа: { id, name, closed }.
 export const marks = () => store.get().marks || [];
 export const groups = () => store.get().markGroups || [];
-/** Ставит закладку на аят и открывает её настройки (название, группа, цель); возвращает false, если такая уже есть. */
+/** Ставит закладку на аят и открывает её настройки (название, группа, цель); возвращает false, если такая уже есть или места нет. */
 export function addMark(s, a, p) {
   if (marks().some((m) => m.s === s && m.a === a)) { toast("Закладка на этом аяте уже стоит."); return false; }
+  // До 3.6.0 новая закладка молча вытесняла самую старую (аудит 2026-12-30)
+  if (marks().length >= MAX_MARKS) {
+    confirmBox(`Закладок уже ${marks().length}`, "Новая не поместится. Удалите ту, что больше не нужна, и поставьте закладку снова.", "К закладкам", "Закрыть").then((yes) => yes && marksSheet());
+    return false;
+  }
   const id = newId();
-  store.set((st) => { st.marks = [{ id, s, a, p: p || null, at: Date.now() }, ...(st.marks || [])].slice(0, MAX_MARKS); });
+  store.set((st) => { st.marks = [{ id, s, a, p: p || null, at: Date.now() }, ...(st.marks || [])]; });
   track("bookmark_added");
   markEditor(id, { fresh: true });
   return true;
@@ -76,7 +81,13 @@ const arrangeMarks = (lists) => store.set((st) => {
   let i = 0;
   st.marks = (st.marks || []).map((m) => (set.has(m.id) ? by.get(ids[i++]) : m));
 });
-const removeMark = (id) => store.set((st) => { st.marks = (st.marks || []).filter((m) => m.id !== id); });
+/** След удаления закладки или группы: по нему она не вернётся с другого устройства (js/merge.js). Хранятся последние 500. */
+const forget = (st, id) => {
+  const g = { ...(st.gone || {}), [id]: Date.now() }, ids = Object.keys(g).sort((a, b) => g[b] - g[a]);
+  for (const k of ids.slice(500)) delete g[k];
+  st.gone = g;
+};
+const removeMark = (id) => store.set((st) => { st.marks = (st.marks || []).filter((m) => m.id !== id); forget(st, id); });
 const addGroup = (name) => { const id = "g" + newId(); store.set((st) => { st.markGroups = [...(st.markGroups || []), { id, name }]; }); return id; };
 
 /** Настройки закладки: название, группа, цель, удаление. fresh: закладку только что поставили. */
@@ -200,7 +211,7 @@ function groupEditor(id, onChange) {
         g && groups().length > 1 ? h("button.btn.ghost", { type: "button", onclick: () => move(1) }, "Ниже") : null,
         g ? h("button.btn.ghost", { type: "button", onclick: async () => {
           if (!(await confirmBox("Удалить группу?", `«${g.name}». Закладки из неё останутся, но без группы.`, "Удалить"))) return;
-          store.set((st) => { st.markGroups = st.markGroups.filter((x) => x.id !== id); });
+          store.set((st) => { st.markGroups = st.markGroups.filter((x) => x.id !== id); forget(st, id); });
           close(); onChange?.();
         } }, icon("trash", { size: 18 }), "Удалить") : null));
   });

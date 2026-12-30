@@ -69,6 +69,7 @@ const DEFAULT = () => ({
   hard: {},
   marks: [], // закладки в Коране: [{ id, s, a, p, at, name, g, plan, done, cur }]. План и его выполнение описаны в views/bookmarks.js
   markGroups: [], // группы закладок: [{ id, name, closed }]
+  gone: {}, // удалённые закладки и группы { id: когда }: по следу удалённое не возвращается с другого устройства (js/merge.js)
   qread: { days: {}, goals: 0 }, // чтение Корана: по дням { ms, pages, pp, страницы, прочитанные сегодня } и число выполненных целей
   readGoal: null, // до 1.18: общая цель чтения; теперь цели живут в закладках (upgradeGoals)
 });
@@ -175,6 +176,14 @@ export function onStorageFail(fn) { if (failed) fn(); else failListeners.add(fn)
 
 // Прогресс до загрузки файла: «Вернуть как было» в «Ещё» → «Данные». Одна копия, до возврата или до следующей загрузки.
 const UNDO_KEY = KEY + ".before-import";
+/** Прогресс возвращают из копии: закладки в нём нужны человеку, даже если потом их удаляли. Правка новее следа удаления, и слияние с облаком их не уберёт. */
+function revive(s) {
+  s.gone = { ...s.gone, ...state.gone };
+  for (const x of [...s.marks, ...s.markGroups]) if (s.gone[x.id]) x.t = Date.now();
+  return s;
+}
+// Прогресс другого человека на этом же устройстве (js/cloud.js): ключ с номером его Telegram, { at, state, undo, sync }.
+const ASIDE_KEY = KEY + ".of.";
 const doneCount = (s) => Object.values(s.lessons || {}).filter((x) => x && x.done && !x.skipped).length;
 /** Прогресс из файла копии; чужой файл: ошибка. */
 function fileState(text) {
@@ -206,14 +215,33 @@ export const store = {
     pull();
     try { localStorage.setItem(UNDO_KEY, JSON.stringify({ at: Date.now(), state })); }
     catch { throw new Error("не удалось сохранить запасную копию: память браузера закрыта или заполнена"); }
-    adopt(state, s); save();
+    adopt(state, revive(s)); save();
   },
   /** Дата загрузки файла, если прогресс до неё можно вернуть. */
   undoInfo() { try { const u = JSON.parse(localStorage.getItem(UNDO_KEY)); return u?.state ? { at: u.at } : null; } catch { return null; } },
   undoImport() {
     const u = JSON.parse(localStorage.getItem(UNDO_KEY));
-    adopt(state, upgradeGoals(merge(DEFAULT(), migrate(u.state)))); save();
+    adopt(state, revive(upgradeGoals(merge(DEFAULT(), migrate(u.state))))); save();
     try { localStorage.removeItem(UNDO_KEY); } catch {}
+  },
+  /** Отложенный прогресс человека с этим номером Telegram или null. */
+  asideOf(uid) { try { const a = JSON.parse(localStorage.getItem(ASIDE_KEY + uid)); return a?.state ? a : null; } catch { return null; } },
+  /**
+   * На устройство вошёл другой человек (js/cloud.js): прогресс was целиком откладывается под его номером, открывается отложенный прогресс uid
+   * или чистый (вид приложения остаётся). sync: где остановилась сверка was с облаком. Возвращает то, что было отложено у uid;
+   * null: память полна, ничего не изменилось.
+   */
+  swapPerson(was, uid, sync) {
+    pull();
+    const next = this.asideOf(uid) || {};
+    try { localStorage.setItem(ASIDE_KEY + was, JSON.stringify({ at: Date.now(), state, undo: localStorage.getItem(UNDO_KEY), sync })); } catch { return null; }
+    adopt(state, next.state ? upgradeGoals(merge(DEFAULT(), migrate(next.state))) : { ...DEFAULT(), settings: { ...state.settings, unlockAll: false } });
+    save();
+    try {
+      if (next.undo) localStorage.setItem(UNDO_KEY, next.undo); else localStorage.removeItem(UNDO_KEY);
+      localStorage.removeItem(ASIDE_KEY + uid); localStorage.removeItem("tanwin.lastOpen");
+    } catch {}
+    return next;
   },
   /** Отложенная испорченная запись: когда отложена, её текст и отложена ли при этом запуске (тогда об этом говорит окно). */
   brokenInfo() { try { const b = JSON.parse(localStorage.getItem(BROKEN_KEY)); return b?.raw ? { at: b.at, raw: b.raw, fresh: brokenFresh } : null; } catch { return null; } },
@@ -339,13 +367,21 @@ export function readStats() {
 
 // ---------- Интервальные повторения (система Лейтнера) ----------
 // Коробка 0…7; интервал в днях растёт вдвое. Ошибка возвращает элемент в коробку 1.
+// Коробка растёт, только когда тему пора повторить: не чаще раза в день. До 3.6.0 её поднимал каждый верный ответ, и после одного урока
+// без ошибок тема уходила сразу на 64 дня (аудит 2026-12-30). Прежние сроки учеников не пересчитываем: новое правило со следующего ответа.
 const INTERVAL = [0, 1, 2, 4, 8, 16, 32, 64];
+/** Начало дня через n дней по часам ученика: тема открывается с утра, во сколько бы ни занимались в прошлый раз. */
+const dayStart = (now, n) => { const d = new Date(now); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return d.getTime(); };
 export function srsSeen(key, ok) {
   pull();
   const now = Date.now();
   const it = state.srs[key] || { box: 0, due: now, ok: 0, bad: 0 };
-  if (ok) { it.box = Math.min(7, it.box + 1); it.ok++; } else { it.box = 1; it.bad++; }
-  it.due = now + INTERVAL[it.box] * 86400000 - 3600000; // на час раньше, чтобы попасть в «завтра»
+  const ripe = !it.box || it.due <= now;
+  if (ok) it.ok++; else it.bad++;
+  if (!ok || ripe) {
+    it.box = ok ? Math.min(7, it.box + 1) : 1;
+    it.due = dayStart(now, INTERVAL[it.box]);
+  }
   it.last = now;
   state.srs[key] = it;
   save();
