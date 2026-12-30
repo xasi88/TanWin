@@ -131,14 +131,19 @@ export function fitArabic(root = document.body) {
 }
 // Строка мусхафа и аята: слово, которое шире всей строки (крупный арабский на узком экране), уменьшается само.
 // Соседние слова и выравнивание строки не меняются. В джузе тысячи слов: сначала читаем все размеры, потом пишем.
-const VERSE_BOX = ".verses.mushaf, .verses .ar-line";
-function fitVerses(root) {
+// Длинный текст открывается частями (js/parts.js): закрытую часть .vp не меряем, она подгоняется, когда открывается (parts).
+const VERSE_BOX = ".verses.mushaf, .verses .ar-line", VERSE_WORD = ".qw > .ar";
+function fitVerses(root, parts = null) {
+  // пары [блок, по ширине которого подгоняем; где искать слова]
+  const all = (el, sel) => [...el.querySelectorAll(sel)].map((b) => [b, b]);
+  const boxes = parts ? parts.flatMap((v) => (v.parentElement.matches(".mushaf") ? [[v.parentElement, v]] : all(v, ".ar-line"))) : all(root, VERSE_BOX);
   for (let pass = 0; pass < 2; pass++) {
     const todo = [];
-    for (const box of root.querySelectorAll(VERSE_BOX)) {
+    for (const [box, where] of boxes) {
+      if (!parts && box.closest(".vp:not(.on)")) continue;
       const cs = getComputedStyle(box), room = box.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight) - 4; // 4: поля слова .qw
       if (room <= 0) continue;
-      for (const el of box.querySelectorAll(".qw > .ar")) {
+      for (const el of where.querySelectorAll(where.querySelector(":scope > .vp") ? `:scope > .vp.on ${VERSE_WORD}` : VERSE_WORD)) {
         const w = el.getBoundingClientRect().width;
         if (!w) continue;
         const f = +el.style.getPropertyValue("--fit") || 1, nf = Math.min(1, (f * room) / w);
@@ -149,6 +154,8 @@ function fitVerses(root) {
     for (const [el, f] of todo) f < 1 ? el.style.setProperty("--fit", f.toFixed(3)) : el.style.removeProperty("--fit");
   }
 }
+/** Подогнать слова в открытых частях длинного текста: всех сразу, чтобы браузер раскладывал текст один раз. */
+export const fitParts = (parts) => fitVerses(null, parts);
 let fitQueued = 0;
 export const queueFit = () => { if (!fitQueued) fitQueued = requestAnimationFrame(() => { fitQueued = 0; fitArabic(); }); };
 

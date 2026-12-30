@@ -180,7 +180,7 @@ async function route() {
       const net = !navigator.onLine || /fetch|network|load failed/i.test(String(e?.message));
       view.replaceChildren(h("div.page", null, h("div.card", null,
         h("h2", null, net ? "Нет связи" : "Что-то пошло не так"),
-        h("p", null, net ? "Этого на устройстве ещё нет. Суры и экраны сохраняются, когда их открывают при интернете: откройте один раз со связью, дальше будет работать и без неё. Связь есть, а не открывается? Включите или выключите VPN." : "Проверьте подключение к интернету и обновите страницу."),
+        h("p", null, net ? "Этого на устройстве ещё нет. Тексты сур приложение сохраняет само, пока есть интернет: откройте его со связью на пару минут, дальше Коран будет открываться и без неё. Связь есть, а не открывается? Включите или выключите VPN." : "Проверьте подключение к интернету и обновите страницу."),
         net ? null : h("pre.small", null, String(e?.message || e)),
         h("a.btn.primary", { href: "#/" }, "На главную"))));
     }
@@ -297,6 +297,7 @@ async function start() {
   else Promise.race([ready, pause(20000)]).then(registerSW);
   import("./cloud.js").then((m) => m.initCloud()).catch(() => {}); // облако прогресса: в Telegram и после «Привязать Telegram»
   import("./sound.js").then((m) => m.initSound()).catch(() => {}); // звук без интернета: что скачано, докачка этапа
+  import("./quran-offline.js").then((m) => m.initQuran()).catch(() => {}); // весь Коран без интернета: докачка сур
   // когда есть что беречь: просим браузер не удалять данные приложения
   if (Object.keys(store.get().lessons).length) protectStorage();
   setTimeout(() => onStorageFail(storageWarning), 1500); // после первого экрана, чтобы окно не мигнуло под ним

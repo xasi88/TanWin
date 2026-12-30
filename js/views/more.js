@@ -1,7 +1,7 @@
 // «Ещё»: разделы по группам (учимся, о TanWin, связь) и об источниках. «Настройки»: отдельный экран #/settings (с 3.0).
 import { h, ar, icon, toast, confirmBox, plural, SIZES, AR_FONTS, arFont, keep } from "../ui.js";
 import { store, backupDone } from "../store.js";
-import { RECITERS, reciterOf } from "../data.js";
+import { RECITERS, reciterOf, EDITION_NOTE } from "../data.js";
 import { go, installApp, checkUpdate } from "../app.js";
 import { isInstalled, isStandalone, onInstallChange, whereIcon } from "../install.js";
 import { canFullscreen, wantFullscreen, setFullscreen } from "../fullscreen.js";
@@ -11,6 +11,7 @@ import { feedbackButton, openFeedback } from "../feedback.js";
 import { track, metrikaAvailable } from "../usage.js";
 import { tourLater } from "../tour.js";
 import { cloudRow } from "./cloud-row.js";
+import { quranRow } from "../quran-offline.js";
 
 function seg(label, options, value, onChange) {
   const box = h("div.seg", { role: "radiogroup", "aria-label": label });
@@ -127,6 +128,7 @@ export function MoreView() {
     h("section.card.about", null,
       h("h3", null, "Об источниках"),
       h("p", null, "Текст Корана: мусхаф Мадины, риваят Хафса от Асыма. Каждое слово сверено с текстом ", h("a", { href: "https://tanzil.net", target: "_blank", rel: "noopener" }, "Tanzil Quran Text"), " (Uthmani, версия 1.1, © 2007-2026 Tanzil Project, лицензия Creative Commons BY 3.0). Разметка таджвида, пословное аудио и тайминги слов: ", h("a", { href: "https://quran.com", target: "_blank", rel: "noopener" }, "Quran.com"), ". Аудио аятов: Махмуд Халиль аль-Хусари (обучающее чтение), Мишари Рашид аль-Афаси и Абу Бакр аш-Шатри: ", h("a", { href: "https://everyayah.com", target: "_blank", rel: "noopener" }, "EveryAyah"), " и Quran.com. Озвучка отдельных букв и слогов: записи букваря «Каида Нурания» из проекта ", h("a", { href: "https://github.com/ibr7h/al-qaida-nooraniyya", target: "_blank", rel: "noopener" }, "al-qaida-nooraniyya"), ". Перевод смыслов: Эльмир Кулиев."),
+      h("p", null, EDITION_NOTE),
       h("p", null, "Шрифты: Amiri Quran (Khaled Hosny), Scheherazade New (SIL Global), Noto Naskh Arabic (Google), Nunito, Unbounded и Manrope: лицензия SIL Open Font License; KFGQPC Uthmanic Script Hafs: Комплекс имени короля Фахда по изданию Священного Корана (Медина)."),
       h("p.muted.small", null, "Приложение не заменяет учителя. Чтение Корана традиционно передаётся из уст в уста (талакки): когда пройдёте путь, прочитайте знающему человеку: он поправит тонкости произношения.")));
 }
@@ -199,6 +201,8 @@ export function SettingsView() {
       seg("Русские буквы под словами", [["show", "Показывать"], ["tap", "По нажатию"], ["hide", "Скрыть"]], s.settings.translit, set("translit")),
       h("small.muted.set-note", null, "Подсказка, как читать слово. Чем раньше вы будете читать без неё, тем лучше. Советуем «По нажатию»: подсказка появится, когда вы нажмёте на слово."),
       toggle("Звуки ответов", "sfx", "Короткий звук на верный и неверный ответ")),
+    group("t-mint", "book", "Коран без интернета", quranRow(),
+      h("small.muted.set-note", null, "Голос чтеца скачивается отдельно, для каждой суры: меню чтения, «Скачать аудио суры».")),
     group("t-sky", "down", "Звук без интернета", ...soundSettings()),
     group("t-lime", "path", "Обучение",
       toggle("Открыть все уроки", "unlockAll", "Все уроки и суры пути открыты сразу. Пригодится, если прогресс потерялся: откройте всё и продолжайте с того места, где остановились.")),

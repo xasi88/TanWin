@@ -92,6 +92,8 @@ export const minimalPairs = () => PAIRS || [];
 
 // ---------- Суры ----------
 let SURAHS = null;
+// Страницы сверены 2026-12-30: все 604 как в издании 1421 года хиджры. В издании 1405 года по-другому начинаются 25 страниц.
+export const EDITION_NOTE = "Страницы идут по мусхафу Мадины, издание 1421 года хиджры. В других изданиях некоторые аяты стоят на соседней странице. Текст Корана и номера аятов те же.";
 export async function loadSurahs() {
   if (SURAHS) return SURAHS;
   const raw = await json("data/surahs.json");

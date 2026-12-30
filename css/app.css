@@ -795,6 +795,7 @@ a.drill:hover { transform: translateY(-2px); border-color: var(--accent); }
 .verses.ayat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; padding: 8px 18px; } /* ряд аята не шире экрана: крупное слово уменьшается само */
 .ayah-row { padding: 16px 4px; border-bottom: 1px dashed var(--line); }
 .ayah-row:last-child { border-bottom: 0; }
+.vp:not(:last-child) > .ayah-row:last-child { border-bottom: 1px dashed var(--line); } /* длинный текст: ряд последний на странице, а не в суре */
 .ayah-row.cur { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); border-radius: 14px; }
 .ar-line { text-align: right; line-height: 2.5; font-size: 1.1rem; }
 .ar-line .ar { --s: 1.95em; line-height: 2.5; }
@@ -1039,6 +1040,8 @@ a.drill:hover { transform: translateY(-2px); border-color: var(--accent); }
 .verses.ayat > .page-mark:first-child, .verses.mushaf > .page-mark:first-child { margin-top: 0; }
 .verses.bare { background: none; border: 0; box-shadow: none; padding: 0; }
 .verses.bare::before { display: none; }
+/* Длинный текст открывается частями (js/parts.js): страница мусхафа, до которой очередь не дошла, не раскладывается по строкам. */
+.vp:not(.on) { content-visibility: auto; contain-intrinsic-height: auto var(--vh, 900px); }
 .mushaf-page { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 22px 16px; box-shadow: var(--shadow); margin-bottom: 14px; }
 .mushaf-page::before { content: ""; position: absolute; inset: 7px; border: 1.5px solid color-mix(in srgb, var(--gold) 40%, transparent); border-radius: 20px; pointer-events: none; }
 .surah-banner { display: grid; justify-items: center; margin: 6px auto 4px; padding: 4px 18px 8px; max-width: 520px; border-radius: 16px; background: linear-gradient(90deg, transparent, var(--gold-soft), transparent); border-block: 1.5px solid color-mix(in srgb, var(--gold) 45%, transparent); }
@@ -1048,6 +1051,8 @@ a.drill:hover { transform: translateY(-2px); border-color: var(--accent); }
 .page-nav .btn { min-height: 48px; padding: 10px 16px; flex: 0 1 auto; min-width: 0; }
 .page-no { min-width: 64px; height: 48px; border-radius: 14px; border: 2px solid color-mix(in srgb, var(--gold) 45%, var(--line)); background: var(--gold-soft); color: var(--gold-text); font: 400 1.5rem/1 "Amiri Quran", serif; cursor: pointer; }
 .page-picker .row .text-in { flex: 1; }
+.pp-note { margin: 12px 0 0; }
+.set-row > .btn[hidden] { display: none; } /* «Скачать» в «Коран без интернета»: всё скачано, кнопки нет */
 .juz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; }
 .juz-btn { display: grid; justify-items: center; padding: 8px 4px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); cursor: pointer; }
 .juz-btn b { font-size: 1.1rem; }

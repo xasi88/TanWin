@@ -2,7 +2,7 @@
 // с таджвидом, пословным аудио, чтецом и автопрокруткой.
 import { h, ar, icon, tr, modal, toast, plural, rich, sizeButton, keep, confetti } from "../ui.js";
 import { g } from "../speech.js";
-import { loadSurahs, loadSurah, surahMeta, wordKey, RECITERS, reciterOf } from "../data.js";
+import { loadSurahs, loadSurah, surahMeta, wordKey, RECITERS, reciterOf, EDITION_NOTE } from "../data.js";
 import { ROOT } from "../env.js";
 import { RULES, LEGEND, plain, rulesIn } from "../rules.js";
 import { translit, stripStops } from "../arabic.js";
@@ -12,6 +12,7 @@ import { go } from "../app.js";
 import { wakeWhile } from "../wake.js";
 import { marks, addMark, marksSheet, marksCard, openMarksCard, planText, doneToday, setMark } from "./bookmarks.js";
 import { enterFullscreen, exitFullscreen, isFullscreen, wantFullscreen, onFullscreenChange } from "../fullscreen.js";
+import { textParts, isLong } from "../parts.js";
 
 export const arNum = (n) => String(n).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"[d]);
 const BISMILLAH = "بِسۡمِ [wٱ]للَّهِ [wٱ][lل]رَّحۡمَ[nٰ]نِ [wٱ][lل]رَّح[pِي]مِ"; // «ар-Рахман» без татвиля: см. BASMALA в js/kino/art.js
@@ -180,16 +181,19 @@ function wordPop(s, a, wi, w, meta, page) {
 /**
  * Рисует аяты суры. mode: "mushaf" (сплошным текстом) или "ayat" (по аятам с переводом).
  * pages: отметки страниц мусхафа Мадины; hifz: заучивание: 0 все слова видны, 1…3, скрыта треть / две трети / все;
+ * split: каждая страница в своём блоке .vp, длинный текст открывается частями (js/parts.js);
  * bare: без рамки (для страницы мусхафа). Возвращает { el, highlight(a, ms), ayahEls }.
  */
-export function renderVerses(s, data, meta, { mode = "mushaf", colors = true, translation = true, from = 1, to = data.v.length, onAyah, pages = false, prevPage = null, hifz = 0, bare = false } = {}) {
+export function renderVerses(s, data, meta, { mode = "mushaf", colors = true, translation = true, from = 1, to = data.v.length, onAyah, pages = false, prevPage = null, hifz = 0, bare = false, split = false } = {}) {
   const el = h("div.verses", { class: `${mode}${bare ? " bare" : ""}${hifz ? " hifz" : ""}`, dir: "rtl" });
   const ayahEls = [];
+  let into = split ? null : el; // куда кладём аяты: в сам текст или в блок страницы
+  const put = (x) => { if (!into) el.append(into = h("div.vp")); into.append(x); };
   let lastPage = prevPage; // страница перед первым аятом: отметка не повторяется, если текст продолжает ту же страницу
   for (let a = from; a <= to; a++) {
     const v = data.v[a - 1];
     const page = v[4]?.[0];
-    if (pages && page && page !== lastPage) el.append(pageMark(page, v[5], s, a));
+    if (pages && page && page !== lastPage) { el.append(pageMark(page, v[5], s, a)); if (split) into = null; }
     lastPage = page;
     const words = v[0].map((w, wi) => {
       const hide = hifz && (hifz >= 3 || (a * 5 + wi * 2) % 3 < hifz);
@@ -203,12 +207,12 @@ export function renderVerses(s, data, meta, { mode = "mushaf", colors = true, tr
     const mark = h("button.ayah-mark", { type: "button", "aria-label": `Аят ${a}: слушать` , onclick: () => onAyah?.(a) }, h("span", null, arNum(a)));
     if (mode === "mushaf") {
       const span = h("span.ayah", { "data-a": a, "data-p": page || "" }, ...words.flatMap((w) => [w, " "]), mark, " ");
-      el.append(span); ayahEls[a] = span;
+      put(span); ayahEls[a] = span;
     } else {
       const row = h("div.ayah-row", { "data-a": a, "data-p": page || "" },
         h("div.ar-line", { dir: "rtl" }, ...words.flatMap((w) => [w, " "]), mark),
         translation && v[1] ? h("p.translation", { dir: "ltr" }, h("b", null, a + ". "), keep(v[1])) : null);
-      el.append(row); ayahEls[a] = row;
+      put(row); ayahEls[a] = row;
     }
   }
   const segIdx = () => RECITERS[reciterOf(store.get().settings.reciter)].seg;
@@ -490,6 +494,7 @@ function pagePicker(cur, open = (p) => go(`/page/${p}`)) {
     return h("div.page-picker", null,
       h("h2", null, "Перейти"),
       h("div.row.gap", null, inp, h("button.btn.primary", { type: "button", onclick: goTo }, "Открыть")),
+      h("p.muted.small.pp-note", null, EDITION_NOTE),
       h("div.label", null, "Начало джуза"),
       h("div.juz-grid", null, ...JUZ_PAGE.map((jp, i) => h("button.juz-btn", { type: "button", class: jp <= cur && (JUZ_PAGE[i + 1] || 605) > cur ? "on" : "", onclick: () => { close(); open(jp); } }, h("b", null, i + 1), h("small", null, `с. ${jp}`)))));
   });
@@ -610,16 +615,18 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
 
   // --- текст: его можно перерисовать на ходу (вид, заучивание), flat всегда описывает текущий ---
   const textBox = h("div.focus-body");
-  let flat = []; // все аяты подряд: { p, часть, a, номер аята, el }
+  let flat = []; // все аяты подряд: { p, часть, a, номер аята, el, part: блок страницы в длинном тексте }
+  const words = parts.reduce((k, p) => k + p.data.v.slice(p.from - 1, p.to).reduce((n, v) => n + v[0].length, 0), 0);
+  const split = kind !== "page" && isLong(words);
   let sel = null; // аят, на котором чтец сейчас или на котором его остановили: { s, a }, с него он продолжит по кнопке в меню
   const build = () => {
     const mode = kind !== "page" && readView() === "ayat" ? "ayat" : "mushaf";
     let prev = null;
     flat = [];
     textBox.replaceChildren(...parts.map((p, i) => {
-      p.view = renderVerses(p.s, p.data, p.meta, { mode, bare: true, colors: true, pages: kind !== "page", prevPage: prev, hifz: hifzLevel(), translation: store.get().settings.translation, from: p.from, to: p.to });
+      p.view = renderVerses(p.s, p.data, p.meta, { mode, bare: true, colors: true, pages: kind !== "page", split, prevPage: prev, hifz: hifzLevel(), translation: store.get().settings.translation, from: p.from, to: p.to });
       prev = p.data.v[p.to - 1][4][0];
-      for (let a = p.from; a <= p.to; a++) flat.push({ p, a, el: p.view.ayahEls[a] });
+      for (let a = p.from; a <= p.to; a++) flat.push({ p, a, el: p.view.ayahEls[a], part: split ? p.view.ayahEls[a].parentElement : null });
       return h("div.focus-part", { "data-s": p.s },
         p.from === 1 ? h("div.surah-banner", null, ar(p.meta.ar), h("small", null, `Сура ${p.meta.ru}`)) : i ? null : h("div.part-cap", null, `Сура ${p.meta.ru} · с аята ${p.from}`),
         p.from === 1 && p.s !== 1 && p.s !== 9 ? h("div.bismillah", { role: "button", title: "Слушать суру с начала" }, ar(BISMILLAH, { colors: true })) : null,
@@ -629,7 +636,6 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   };
   build();
   const find = (s, a) => flat.find((x) => x.p.s === s && x.a === a);
-  const words = parts.reduce((k, p) => k + p.data.v.slice(p.from - 1, p.to).reduce((n, v) => n + v[0].length, 0), 0);
 
   // --- что дальше: следующая сура, следующий джуз или следующая страница ---
   const hasNext = kind === "mark" ? false : kind === "page" ? page < PAGES : kind === "juz" ? juz < 30 : last.s < 114;
@@ -684,23 +690,39 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   const scroller = h("div.focus-scroll", { tabindex: "-1" }, h("div.focus-text", null, textBox, endEl));
   const prog = h("i.focus-prog");
 
+  // длинный текст: сразу открыто место чтения, остальное открывается само (js/parts.js)
+  const lazy = textParts(textBox, scroller, () => touching || performance.now() < holdUntil);
+  lazy.reset();
+  lazy.near(((start && find(start.s, start.a)) || flat[0]).el);
+
   // --- где сейчас читатель ---
   let pin = null; // после перехода к аяту страницей и местом считаются его страница и он сам, пока читатель не начал листать
   /** Строка глаз: чуть выше середины экрана (решение автора 2026-10-24). На ней стоит аят после перехода и строка, которую читает чтец. */
   const eyeY = () => Math.max(scroller.clientHeight * EYE, topLine());
   /** Аят на строке глаз. */
   const here = () => {
-    if (pin?.x && Math.abs(scroller.scrollTop - pin.top) < 48) return pin.x;
+    if (pin?.x && pinned()) return pin.x;
     const line = scroller.getBoundingClientRect().top + scroller.clientHeight * EYE;
-    let lo = 0, hi = flat.length - 1;
-    while (lo < hi) { const m = (lo + hi) >> 1; if (flat[m].el.getBoundingClientRect().bottom > line) hi = m; else lo = m + 1; }
-    return flat[lo];
+    const seek = () => {
+      let lo = 0, hi = flat.length - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (lazy.edge(flat[m]) > line) hi = m; else lo = m + 1; }
+      return flat[lo];
+    };
+    const x = seek();
+    if (!lazy.closed(x)) return x;
+    lazy.near(x.el); // читатель долистал до части, которая ещё не открылась
+    return seek();
   };
   const place = () => { const x = here(); return { s: x.p.s, a: x.a, p: pageOf(x) }; };
+  /** Где на экране первое слово аята x, считая от верха текста. */
+  const relY = (x) => (x.el.querySelector(".qw") || x.el).getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+  /** Читатель ещё не листал после перехода: прокрутка та же или аят стоит там же (выше открылась часть длинного текста). */
+  const pinned = () => Math.abs(scroller.scrollTop - pin.top) < 48 || (split && !!pin.x && Math.abs(relY(pin.x) - pin.y) < 48);
   const jump = (x) => {
+    lazy.near(x.el);
     const w = x.el.querySelector(".qw") || x.el, r = w.getBoundingClientRect(), lh = parseFloat(getComputedStyle(w).lineHeight) || r.height * 2;
     scroller.scrollTop += r.top - (lh - r.height) / 2 - scroller.getBoundingClientRect().top - eyeY();
-    pin = { p: pageOf(x), top: scroller.scrollTop, x };
+    pin = { p: pageOf(x), top: scroller.scrollTop, x, y: relY(x) };
   };
 
   // --- автопрокрутка ---
@@ -767,6 +789,7 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   const play = () => {
     const x = flat[pi];
     setSel(x);
+    lazy.near(x.el);
     guide.start(x.el);
     playAyah(x.p.s, x.a, {
       onTime: (ms) => { x.p.view.highlight(x.a, ms); guide.follow(x.el); },
@@ -835,7 +858,9 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
     const { s, a } = place();
     stop();
     build();
-    requestAnimationFrame(() => { const x = find(s, a); if (x) jump(x); });
+    lazy.reset();
+    lazy.near(find(s, a)?.el);
+    requestAnimationFrame(() => { const x = find(s, a); if (x) jump(x); lazy.rest(); });
   };
   const setView = (v) => {
     if (v === "page") { if (kind !== "page") location.replace(`#/page/${shownPage()}`); return; }
@@ -984,7 +1009,7 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   // новая страница начинается, как только её строка «страница N · джуз M» показалась на экране
   const shownPage = () => {
     if (kind === "page") return page;
-    if (pin) { if (Math.abs(scroller.scrollTop - pin.top) < 48) return pin.p; pin = null; }
+    if (pin) { if (pinned()) return pin.p; pin = null; }
     const bottom = scroller.getBoundingClientRect().bottom - 4;
     let p = pageOf(flat[0]);
     for (const m of textBox.querySelectorAll(".page-mark")) { if (m.getBoundingClientRect().top > bottom) break; p = +m.dataset.p; }
@@ -1065,7 +1090,8 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   requestAnimationFrame(() => requestAnimationFrame(() => {
     if (!root.isConnected) return;
     const x = start && find(start.s, start.a);
-    if (x && x !== flat[0]) jump(x); else pin = { p: pageOf(flat[0]), top: scroller.scrollTop };
+    if (x && x !== flat[0]) jump(x); else { lazy.near(flat[0].el); pin = { p: pageOf(flat[0]), top: scroller.scrollTop }; }
+    lazy.rest();
     scroller.focus({ preventScroll: true });
     fillMenu();
     updJuz();

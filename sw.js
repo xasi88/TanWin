@@ -1,5 +1,5 @@
 // Service worker TanWin: офлайн-режим. Список файлов и версия обновляются командой: node tools/build.mjs
-const VERSION = "21c843e3da";
+const VERSION = "8685c6e175";
 const CORE = `tanwin-core-${VERSION}`;
 const AUDIO = "tanwin-audio";
 const SOUND = "tanwin-sound"; // звук этапов, скачанный заранее (js/sound.js): сам не удаляется
@@ -205,9 +205,11 @@ const FILES = [
   "js/lesson.js",
   "js/letters.js",
   "js/merge.js",
+  "js/parts.js",
   "js/path.js",
   "js/posthog-loader.js",
   "js/prefer.js",
+  "js/quran-offline.js",
   "js/rules.js",
   "js/share.js",
   "js/sound.js",
@@ -237,7 +239,7 @@ const FILES = [
   "manifest.webmanifest",
 ];
 /*END*/
-// Остальные суры заранее не качаем: они сохраняются при первом открытии. Число у суры: отпечаток её файла (первые знаки SHA-1),
+// Остальные суры в установку не входят: их после запуска докачивает js/quran-offline.js (3.5.0), и они ложатся сюда же. Число у суры: отпечаток её файла (первые знаки SHA-1),
 // по нему новая версия узнаёт, изменился ли текст суры, которая уже сохранена у ученика (keepSurahs).
 /*SURAHS*/
 const SURAHS = {
@@ -375,7 +377,12 @@ async function keepFonts(c) {
 
 // Суры, которые ученик уже открывал или скачал, остаются на устройстве и в новой версии (до 3.3.1 обновление их стирало, и без интернета
 // сура не открывалась). Текст не изменился: переносим копию без скачивания. Изменился: качаем заново. Не скачался: новая версия
-// не ставится и попробует позже, а старая работает дальше, целиком.
+// не ставится и попробует позже, а старая работает дальше, целиком. Суры, которые прошлая попытка уже успела скачать, второй раз
+// не качаем (3.5.0: сур на устройстве теперь все 114).
+const same = async (f, res) => {
+  const sum = await crypto.subtle.digest("SHA-1", await res.clone().arrayBuffer()).catch(() => null);
+  return !!sum && [...new Uint8Array(sum)].map((x) => x.toString(16).padStart(2, "0")).join("").startsWith(SURAHS[f]);
+};
 async function keepSurahs(c) {
   const mine = new Map();
   for (const k of await caches.keys()) {
@@ -388,9 +395,9 @@ async function keepSurahs(c) {
   }
   const list = [...mine];
   for (let i = 0; i < list.length; i += 8) await Promise.all(list.slice(i, i + 8).map(async ([f, res]) => {
-    const sum = await crypto.subtle.digest("SHA-1", await res.clone().arrayBuffer()).catch(() => null);
-    const hex = sum && [...new Uint8Array(sum)].map((x) => x.toString(16).padStart(2, "0")).join("");
-    return hex?.startsWith(SURAHS[f]) ? c.put(f, res) : grab(c, f);
+    const done = await c.match(f);
+    if (done && await same(f, done)) return;
+    return await same(f, res) ? c.put(f, res) : grab(c, f);
   }));
 }
 
@@ -480,7 +487,7 @@ self.addEventListener("fetch", (e) => {
   // Данные и шрифты: сначала кэш. Чего в нём нет, берём с сервера (no-cache: браузер спрашивает, не изменился ли файл),
   // а не из памяти браузера: там мог остаться текст суры прошлой версии
   if (/\/(data|fonts|icons)\//.test(url.pathname)) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req.url, { cache: "no-cache" }).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CORE).then((c) => c.put(req, cp)); } return r; })));
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req.url, { cache: "no-cache" }).then((r) => { if (r.ok) { const cp = r.clone(); e.waitUntil(caches.open(CORE).then((c) => c.put(req, cp)).catch(() => {})); } return r; })));
     return;
   }
   // Отдельного приложения «Мой Коран» больше нет (было в 1.22.0-1.22.1): его адрес открывает раздел «Мой Коран» в TanWin
