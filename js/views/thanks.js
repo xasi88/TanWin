@@ -1,5 +1,5 @@
 // «Благодарности»: люди, благодаря пожертвованиям которых состоялся проект.
-import { h, ar, icon, keep } from "../ui.js";
+import { h, ar, icon, keep, plural } from "../ui.js";
 import { DONORS, THANKS_TEXT, TOTAL_RAISED, SPECIAL_THANKS } from "../donors.js";
 
 // слова автора: на «ты» не переводятся (keep); **имя**: полужирным
@@ -20,7 +20,7 @@ export function ThanksView() {
       h("p.th-sp-dua", null, keep(SPECIAL_THANKS.dua))),
     DONORS.length
       ? h("section.donors", null,
-          h("div.card-title", null, h("h3", null, "Наши благотворители"), h("span.muted", null, `${DONORS.length} человек`)),
+          h("div.card-title", null, h("h3", null, "Наши благотворители"), h("span.muted", null, `${DONORS.length} ${plural(DONORS.length, "человек", "человека", "человек")}`)),
           h("div.donor-grid", null, ...DONORS.map((d, i) => h("div.donor", { style: { "--i": i } },
             h("span.d-ic", null, i + 1),
             h("div", null, h("b", null, d.name), d.note ? h("small.muted", null, d.note) : null)))))

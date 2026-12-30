@@ -1,6 +1,6 @@
 // Логика пути: что открыто, что дальше, общий прогресс, награды.
 import { UNITS, ALL_LESSONS, SURAH_PATH, SURAH_UNIT, lessonById } from "./course.js";
-import { store, lessonDone, surahDone, streakNow, award } from "./store.js";
+import { store, lessonDone, surahDone, streakNow, award, srsPlan } from "./store.js";
 
 export const ORDER = ALL_LESSONS.map((l) => l.id);
 const SURAH_GATE = "8.7"; // суры открываются после этапа «Аяты»
@@ -76,14 +76,20 @@ function afterLast(list, done) {
 export function applySkip(testId) {
   const u = UNITS.find((x) => x.lessons.some((l) => l.id === testId));
   if (!u) return;
+  const topics = new Set(); // буквы и правила закрытых уроков: сами они не вернулись бы (аудит 2026-12-30)
   store.set((s) => {
     for (const uu of UNITS) {
       if (uu.id > u.id) break;
       // в своём этапе проверка закрывает только уроки до неё (в этапе 7 проверок две)
       const upTo = uu === u ? uu.lessons.slice(0, uu.lessons.findIndex((l) => l.id === testId) + 1) : uu.lessons;
-      for (const l of upTo) if (!s.lessons[l.id]) s.lessons[l.id] = { done: true, stars: 0, best: 0, n: 0, skipped: true, at: Date.now() };
+      for (const l of upTo) if (!s.lessons[l.id]) {
+        s.lessons[l.id] = { done: true, stars: 0, best: 0, n: 0, skipped: true, at: Date.now() };
+        if (Array.isArray(l.letters)) l.letters.forEach((x) => topics.add("L:" + x));
+        if (l.rule) topics.add("R:" + l.rule);
+      }
     }
   });
+  srsPlan([...topics]);
 }
 /** Что уже пройдено: для подбора упражнений в «Повторении». */
 export function learnedLevel() {
@@ -93,6 +99,10 @@ export function learnedLevel() {
   return null;
 }
 export const learned = (id) => lessonDone(id);
+/** Коды правил таджвида из пройденных уроков: о других уроки сур и «Практика» не спрашивают. Открыто всё: известны все. */
+export function learnedRules() {
+  return new Set(ALL_LESSONS.filter((l) => allOpen() || lessonDone(l.id)).flatMap((l) => [l.rule, ...l.steps.map((s) => s.t === "rule" && s.code)].filter(Boolean)));
+}
 
 // ---------- Награды ----------
 export const BADGES = [
@@ -105,7 +115,7 @@ export const BADGES = [
   { id: "madd", icon: "بَا", name: "Долгие гласные", text: "Танвин и мадд", test: () => lessonDone("7.4") },
   { id: "reader", icon: "بّ", name: "Читаю слова", text: "Сукун и шадда", test: () => lessonDone("7.11") },
   { id: "mushaf", icon: "ٱ", name: "Мусхаф Мадины", text: "Аяты и особые написания", test: () => lessonDone("8.7") },
-  { id: "nun", icon: "نْ", name: "Нун и мим", text: "Изхар, идгам, икляб, ихфа", test: () => lessonDone("10.6") },
+  { id: "nun", icon: "نۡ", name: "Нун и мим", text: "Изхар, идгам, икляб, ихфа", test: () => lessonDone("10.6") },
   { id: "madds", icon: "ـٓ", name: "Мастер маддов", text: "Все виды удлинения", test: () => lessonDone("11.5") },
   { id: "waqf", icon: "ۘ", name: "Вакф", text: "Правила остановки", test: () => lessonDone("13.3") },
   { id: "fatiha", icon: "۞", name: "Аль-Фатиха", text: "Прочитана первая сура", test: () => surahDone(1) },
@@ -115,7 +125,7 @@ export const BADGES = [
   { id: "streak7", icon: "🌙", name: "Неделя", text: "Серия 7 дней", test: () => store.get().streak.best >= 7 },
   { id: "streak30", icon: "🌟", name: "Месяц", text: "Серия 30 дней", test: () => store.get().streak.best >= 30 },
   { id: "perfect", icon: "💎", name: "Безупречно", text: "Урок на 100%", test: () => Object.values(store.get().lessons).some((l) => l.best === 100) },
-  { id: "xp1000", icon: "✺", name: "Тысяча нура", text: "1000 очков опыта", test: () => store.get().xp >= 1000 },
+  { id: "xp1000", icon: "✺", name: "Тысяча нура", text: "1000 нура", test: () => store.get().xp >= 1000 },
 ];
 /** Проверяет и выдаёт новые награды; возвращает список новых. */
 export function checkBadges() {

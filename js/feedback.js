@@ -94,7 +94,7 @@ export function openFeedback() {
       h("p.muted", null, "Ошибка, неточность, идея или пожелание: читаю всё сам. Сообщение откроется в WhatsApp, останется нажать «Отправить»."),
       h("div.fb-where", null, icon("target", { size: 16 }), h("span", null, h("b", null, "Вы здесь: "), place)),
       seg, area, send,
-      h("p.muted.small", null, `Экран и версия ${APP_VERSION} добавятся сами. Так сразу понятно, о чём речь. Снимок экрана можно приложить уже в WhatsApp.`));
+      h("p.muted.small", null, `Экран, версия ${APP_VERSION}, вид устройства и имя добавятся сами. Так сразу понятно, о чём речь. Снимок экрана можно приложить уже в WhatsApp.`));
   }, { cls: "sheet" });
 }
 

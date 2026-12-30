@@ -1,7 +1,7 @@
 // TanWin: оболочка приложения: маршруты, навигация, тема, офлайн.
 import "./leave.js"; // первым: страж «Назад» слушает смену адреса раньше остальных
 import { inTelegram, initTelegram, tgColors, addToHome } from "./tg.js"; // первым: убирает данные Telegram из адреса до первого экрана
-import { h, $, icon, toast, modal, checkShaping, queueFit, retuneArabic, fontLoaded, AR_FONTS, arFont } from "./ui.js";
+import { h, $, icon, toast, modal, plural, checkShaping, queueFit, retuneArabic, fontLoaded, AR_FONTS, arFont } from "./ui.js";
 import { store, streakNow, levelInfo, todayXp, protectStorage, onStorageFail } from "./store.js";
 import { loadBank, loadSurahs, keepLoaded } from "./data.js";
 import { stop, onFail, cancelRecording } from "./audio.js";
@@ -139,9 +139,12 @@ const routes = [
 const FULLSCREEN = /^\/(learn|surah|practice|welcome|read|juz|page|mark)/;
 const STUDY = /^\/(learn|surah|practice|welcome)/;
 
-let routing = 0;
+let routing = 0, routed = false; // routed: первый экран уже показан
+const TITLE = document.title;
+let late = false; // новая версия уже включена, а перезапуск ждёт конца урока (registerSW)
 async function route(e) {
   const my = ++routing;
+  if (late && !STUDY.test(location.hash.replace(/^#/, "") || "/")) { location.reload(); return; } // новая версия включилась во время урока: урок закончен, перезапускаемся
   const again = e?.type === "tanwin-cloud", top = scrollY; // тот же экран с прогрессом другого устройства (js/cloud.js): прокрутка и звук остаются
   if (!again) { stop(); cancelRecording(); }
   store.sync(); // другая вкладка могла что-то записать: новый экран рисуем по свежим данным
@@ -173,17 +176,24 @@ async function route(e) {
       if (!full) window.scrollTo(0, 0);
       const name = typeof title === "function" ? title(...m.slice(1)) : title;
       setScreen(name, path); // для кнопки «Написать разработчику»
+      document.title = path === "/" ? TITLE : `${name.replace(/: [a-z]\w*$|[؀-ۿـ]+/g, "").replace(/\s+/g, " ").trim()} | TanWin`;
+      if (routed && (!document.activeElement || document.activeElement === document.body)) view.focus({ preventScroll: true }); // новый экран читается с начала, а не с меню
+      routed = true;
       hit(path, name);
       if (path === "/") updateNotice(); // один раз и только на «Пути»: «приложение обновляется само»
     } catch (e) {
       console.error(e);
       // связи нет, а нужного (например, суры, которую ещё не открывали) на устройстве нет: говорим это словами, без текста ошибки
-      const net = !navigator.onLine || /fetch|network|load failed/i.test(String(e?.message));
+      const text = String(e?.message || e), code = /import|module/i.test(text), net = code || !navigator.onLine || /fetch|network|load failed/i.test(text);
+      // файл раздела не дошёл: браузер запомнил это до перезагрузки, поэтому «ещё раз» открывает тот же адрес заново (index.html, twAgain).
+      // Не дошёл текст суры: достаточно спросить его снова
+      const again = (ev) => { ev?.currentTarget?.setAttribute("disabled", ""); if (!code) return route(); (window.twAgain || (() => location.reload()))(!/fetch/i.test(text) && navigator.onLine); };
+      if (net) addEventListener("online", () => { if (my === routing) again(); }, { once: true });
       view.replaceChildren(h("div.page", null, h("div.card", null,
-        h("h2", null, net ? "Нет связи" : "Что-то пошло не так"),
+        h("h2", null, code ? "Раздел не загрузился" : net ? "Нет связи" : "Что-то пошло не так"),
         h("p", null, net ? "Этого на устройстве ещё нет. Тексты сур приложение сохраняет само, пока есть интернет: откройте его со связью на пару минут, дальше Коран будет открываться и без неё. Связь есть, а не открывается? Включите или выключите VPN." : "Проверьте подключение к интернету и обновите страницу."),
-        net ? null : h("pre.small", null, String(e?.message || e)),
-        h("a.btn.primary", { href: "#/" }, "На главную"))));
+        net ? null : h("details.err-more", null, h("summary", null, "Подробности для разработчика"), h("pre.small", null, text)),
+        h("div.row.gap.wrap", null, h("button.btn.primary", { type: "button", onclick: again }, "Попробовать ещё раз"), h("a.btn.ghost", { href: "#/" }, "На главную")))));
     }
     return;
   }
@@ -197,7 +207,7 @@ export const go = (p) => { location.hash = "#" + p; };
 export function celebrate(events = []) {
   const fresh = checkBadges();
   if (events.includes("level")) toast(h("span", null, icon("sparkle", { size: 18 }), " " + fill(`{n}, новый уровень: ${levelInfo().n}!`)), 3200);
-  else if (events.includes("goal")) toast(h("span", null, icon("flame", { size: 18, fill: true, sw: 1 }), " " + fill(`{n}, цель дня выполнена! Серия: ${streakNow()}`)), 3200);
+  else if (events.includes("goal")) toast(h("span", null, icon("flame", { size: 18, fill: true, sw: 1 }), " " + fill(`{n}, цель дня выполнена! Серия: ${streakNow()} ${plural(streakNow(), "день", "дня", "дней")}`)), 3200);
   fresh.forEach((b, i) => setTimeout(() => toast(h("span.toast-badge", null, h("span.tb-ic", null, b.icon), h("span", null, h("b", null, "Новая награда: "), b.name)), 3000), 800 + i * 3200));
 }
 
@@ -348,7 +358,8 @@ export function updateState() {
   } catch {}
   return updFailed && Date.now() - ok > STALE ? "stale" : null;
 }
-export const applyNow = () => swReg?.waiting?.postMessage({ type: "SKIP_WAITING" });
+let asked = false; // человек сам нажал «Обновить»: перезапускаемся сразу, даже из урока
+export const applyNow = () => { asked = true; swReg?.waiting?.postMessage({ type: "SKIP_WAITING" }); };
 /** Спросить сервер о новой версии и запомнить, получилось ли. */
 async function tryUpdate() {
   try {
@@ -359,6 +370,11 @@ async function tryUpdate() {
   emitUpd();
 }
 const inLesson = () => document.body.classList.contains("fullscreen");
+// Другое окно хочет включить новую версию и спрашивает нас через sw.js. Идёт урок или чтение: просим подождать, оно включится после.
+// Окно забыли в фоне: через полчаса не держим
+const FORGOT = 30 * 60 * 1000;
+let hiddenAt = 0;
+const isBusy = () => inLesson() && (!document.hidden || Date.now() - hiddenAt < FORGOT);
 
 /** Новая версия уже скачана и ждёт (например, пришла во время урока): включаем её, если человек сейчас не на уроке и не в чтении. */
 function applyUpdate() {
@@ -380,7 +396,7 @@ function registerSW() {
           // вне урока обновляемся сразу; во время урока по кнопке или само после урока (см. route), чтобы не прервать занятие
           if (!inLesson()) { nw.postMessage({ type: "SKIP_WAITING" }); return; }
           emitUpd();
-          toast(h("span", null, "Доступно обновление. ", h("button.link", { type: "button", onclick: () => { nw.postMessage({ type: "SKIP_WAITING" }); } }, "Обновить")), 8000);
+          toast(h("span", null, "Доступно обновление. ", h("button.link", { type: "button", onclick: () => { asked = true; nw.postMessage({ type: "SKIP_WAITING" }); } }, "Обновить")), 8000);
         }
       });
     });
@@ -396,10 +412,18 @@ function registerSW() {
   let controlled = !!navigator.serviceWorker.controller, reloaded = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (!controlled) { controlled = true; loadData(); keepLoaded(); } // первый заход: банк слов уже в памяти service worker, знакомство берёт его оттуда без второго скачивания
-    else if (!reloaded) { reloaded = true; location.reload(); }
+    else if (reloaded) return;
+    else if (document.body.classList.contains("study") && !asked) late = true; // идёт урок: он не начнётся сначала, перезапуск после него (route)
+    else { reloaded = true; location.reload(); }
   });
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    if (e.data?.type === "BUSY?") e.ports[0]?.postMessage({ busy: isBusy() });
+    if (e.data?.type === "HELD" && asked) { asked = false; toast("Обновление скачано. Оно включится, когда вы закончите урок или чтение в другом окне TanWin.", 7000); }
+  });
+  navigator.serviceWorker.startMessages?.();
   // приложение часто не закрывают, а сворачивают: тогда браузер сам новую версию не ищет. Ищем при возврате на экран
   document.addEventListener("visibilitychange", () => {
+    if (document.hidden) hiddenAt = Date.now();
     if (document.visibilityState !== "visible" || !swReg) return;
     applyUpdate();
     if (Date.now() - lastCheck < CHECK_EVERY) return;
@@ -419,6 +443,9 @@ export async function checkUpdate() {
     emitUpd();
     if (swReg.installing || swReg.waiting) {
       toast("Есть обновление, загружаю. Приложение перезапустится само.", 20000);
+      asked = true;
+      const nw = swReg.installing; // не докачалось (связь, место, сайт ещё обновляется): говорим об этом, а не молчим
+      nw?.addEventListener("statechange", () => { if (nw.state !== "redundant") return; asked = false; toast("Обновление пока не скачалось. Приложение попробует ещё раз само, а сейчас работает прежняя версия.", 7000); });
       swReg.waiting?.postMessage({ type: "SKIP_WAITING" });
     } else toast(`У вас последняя версия: ${APP_VERSION} ✓`, 4000);
   } catch { updFailed = true; emitUpd(); toast("Не получилось проверить обновление. Включите или выключите VPN и попробуйте ещё раз.", 7000); }

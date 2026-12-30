@@ -2,6 +2,8 @@
 // { kind, key, prompt(): Node, options?: [{node(), correct, label}], layout, play?(), explain?, after?(): Node, custom?(api): Node }
 import { LETTERS, byId, byChar, SHAPE_FAMILIES, SOUND_PAIRS, HEAVY, forms, ZONES, POINTS } from "./letters.js";
 import { syllRu, clusters, M, translit, analyze, stripStops, waqfTr, waqfKind, WAQF_WHY, naturalMadd } from "./arabic.js";
+import { wrongReadings, syllableSquare, wrongVowel, wrongStops } from "./options.js";
+import { learned, learnedRules } from "./path.js";
 import { words, lessonWords, letterExamples, minimalPairs, loadSurah, bank, rareExamples, husarySpan, wordAfter, shownIn } from "./data.js";
 import { RULES, parseMarkup, plain, rulesIn, causeMarkup, NEXT_CODES, SPAN_CODES } from "./rules.js";
 import { SURAH_PATH, knownLetters } from "./course.js";
@@ -93,10 +95,10 @@ G.sylListen = (o, lesson) => {
   return cycle(ids, o.n).map((id) => {
     const v = pick(vs);
     preloadLetter(id, v);
-    // неверные варианты: та же буква с другой огласовкой и похожие буквы с той же
-    const sameLetter = V3.filter((x) => x !== v).map((x) => sylAr(id, x));
-    const sameVowel = similarLetters(id, 4, ids).filter((x) => x !== "alif").map((x) => sylAr(x, v));
-    const wrong = uniq(vs.length > 1 ? [sameLetter[0], ...sameVowel.slice(0, 2), sameLetter[1], ...sameVowel.slice(2)] : sameVowel).filter((t) => t && t !== sylAr(id, v)).slice(0, 3);
+    // неверные варианты квадратом: та же буква и похожая, та же огласовка и другая (js/options.js). Огласовка пока одна: похожие буквы с ней же
+    const near = similarLetters(id, 6, ids).filter((x) => x !== "alif");
+    const four = vs.length > 1 && syllableSquare(id, v, near, vs, sylAr);
+    const wrong = four ? four.slice(1).map(([i, x]) => sylAr(i, x)) : uniq(near.map((x) => sylAr(x, v))).filter((t) => t && t !== sylAr(id, v)).slice(0, 3);
     return withOpts({ kind: "sylListen", key: "V:" + v, layout: "grid4",
       play: () => playSyll(id, v),
       prompt: () => promptText("Какой слог вы слышите?", "Чтец называет букву и огласовку, потом читает слог. Найдите этот слог: смотрите и на букву, и на огласовку."),
@@ -151,14 +153,18 @@ G.pairListen = (o) => {
 
 // ================= Махраджи =================
 const ZONE_IDS = Object.keys(ZONES);
-G.zonePick = (o) => cycle(Array.isArray(o.letters) ? o.letters : L_ALL.filter((x) => x !== "alif"), o.n).map((id) => {
+// Места берём по очереди: почти все буквы языковые, и ответ «Язык» был верен в двух вопросах из трёх. «Носовой полости» среди ответов нет:
+// оттуда выходит только гунна, а не сама буква (урок 9.5)
+const ZONE_ASK = ZONE_IDS.filter((x) => x !== "jawf" && L_ALL.some((id) => POINTS[byId[id].point].zone === x));
+const byZones = (n) => cycle(ZONE_ASK, n).map((z) => pick(L_ALL.filter((id) => id !== "alif" && POINTS[byId[id].point].zone === z)));
+G.zonePick = (o) => (Array.isArray(o.letters) ? cycle(o.letters, o.n) : byZones(o.n)).map((id) => {
   const l = byId[id];
   const z = POINTS[l.point].zone;
   return withOpts({ kind: "zonePick", key: "M:" + id, layout: "list",
     prompt: () => h("div.q-center", null, promptText("Откуда выходит звук этой буквы?"), bigLetter(l.ch)),
     explain: `${l.name}: ${POINTS[l.point].label.toLowerCase()}.`,
     after: () => diagram({ highlight: l.point, small: true }),
-  }, [textOpt(ZONES[z].ru, true), ...sample(ZONE_IDS.filter((x) => x !== z && x !== "jawf"), 3).map((x) => textOpt(ZONES[x].ru, false))]);
+  }, [textOpt(ZONES[z].ru, true), ...ZONE_ASK.filter((x) => x !== z).map((x) => textOpt(ZONES[x].ru, false))]);
 });
 G.pointPick = (o) => {
   const ids = o.letters === "all" || !o.letters ? L_ALL.filter((x) => x !== "alif") : o.letters;
@@ -181,7 +187,10 @@ G.pointPick = (o) => {
       } };
   });
 };
-G.heavy = (o) => cycle(o.letters || L_ALL.filter((x) => !["alif", "ra", "lam", "hamza"].includes(x)), o.n).map((id) => {
+// тяжёлых букв семь, лёгких восемнадцать: берём поровну, иначе ответ «Лёгкая» верен почти всегда
+const evenly = (a, b, n) => { const x = cycle(a, Math.ceil(n / 2)), y = cycle(b, Math.ceil(n / 2)); return shuffle(shuffle([x, y]).flatMap((l, i) => l.slice(0, i ? Math.floor(n / 2) : Math.ceil(n / 2)))); };
+const LIGHT_ASK = L_ALL.filter((x) => !["alif", "ra", "lam", "hamza"].includes(x) && !HEAVY.includes(x));
+G.heavy = (o) => (o.letters ? cycle(o.letters, o.n) : evenly(HEAVY, LIGHT_ASK, o.n)).map((id) => {
   const l = byId[id];
   const hv = HEAVY.includes(id);
   return withOpts({ kind: "heavy", key: "H:" + id, layout: "grid2",
@@ -207,10 +216,11 @@ G.formWhere = (o, lesson) => {
     }, Object.entries(NAMES).map(([k, t]) => textOpt(t, k === which)));
   });
 };
-G.formPick = (o, lesson) => cycle((o.letters || (o.own && Array.isArray(lesson?.letters) ? lesson.letters : L_ALL)).filter((x) => x !== "hamza" && x !== "alif"), o.n).map((id) => {
+G.formPick = (o, lesson, first = {}) => cycle((o.letters || (o.own && Array.isArray(lesson?.letters) ? lesson.letters : L_ALL)).filter((x) => x !== "hamza" && x !== "alif"), o.n).map((id, i, all) => {
   const l = byId[id];
   const f = forms(l);
-  const which = pick(l.nc ? ["fin"] : ["ini", "med", "fin"]);
+  const kinds = l.nc ? ["fin"] : ["ini", "med", "fin"], turn = all.slice(0, i).filter((x) => x === id).length;
+  const which = kinds[(turn + (first[id] ??= Math.floor(Math.random() * 3))) % kinds.length]; // та же буква ещё раз: в другой форме
   return withOpts({ kind: "formPick", key: "F:" + id, layout: "grid4",
     prompt: () => h("div.q-center", null, promptText(`Какая буква стоит ${FORM_PLACE[which]}?`), ar(f[which], { cls: "q-big form-box" })),
     explain: `Это ${l.name}. Отдельно: ${l.ch}.`,
@@ -224,7 +234,8 @@ G.firstLetter = (o) => sample(words({ level: "shadda", minLen: 3, maxLen: 5, fil
     after: () => wordChip(w, { showTr: true }),
   }, [letterOpt(id, true), ...similarLetters(id, 3).map((x) => letterOpt(x, false))]);
 });
-G.hasLetter = (o) => sample(words({ level: "shadda", minLen: 3, maxLen: 6 }), o.n).map((w) => {
+// ى другой знак (урок 3.10), а не ي без точек: слова с ней в вопрос не идут
+G.hasLetter = (o) => sample(words({ level: "shadda", minLen: 3, maxLen: 6, filter: (w) => !w.d.includes("ى") }), o.n).map((w) => {
   const inWord = uniq(baseLetters(w.d));
   const yes = Math.random() < 0.5;
   const id = yes ? pick(inWord.filter((x) => x !== "alif") .length ? inWord.filter((x) => x !== "alif") : inWord) : pick(similarLetters(pick(inWord), 4).filter((x) => !inWord.includes(x) && x !== "alif")) || "zza";
@@ -247,61 +258,34 @@ G.syllable = (o, lesson) => {
   const ids = o.letters || (own?.length ? own : SYL_LETTERS);
   return Array.from({ length: o.n }, () => {
     const id = pick(ids), v = pick(vs);
-    const right = sylTr(id, v);
-    const alts = uniq([
-      ...Object.keys(VOW).filter((x) => x !== v && (vs.length > 1 ? vs.includes(x) || vs.length < 3 : true)).map((x) => sylTr(id, x)),
-      ...similarLetters(id, 3, SYL_LETTERS).filter((x) => x !== "alif" && x !== "hamza").map((x) => sylTr(x, v)),
-    ]).filter((t) => t !== right);
+    const right = sylTr(id, v), near = similarLetters(id, 27, SYL_LETTERS).filter((x) => SYL_LETTERS.includes(x));
+    const alts = syllableSquare(id, v, near, vs.length > 1 ? vs : V3, sylTr).slice(1).map(([i, x]) => sylTr(i, x));
     return withOpts({ kind: "syllable", key: "V:" + v, layout: "grid2",
       prompt: () => h("div.q-center", null, promptText("Как читается слог?"), ar(sylText(id, v), { cls: v === "kasratan" ? "q-big low-mark" : "q-big" })),
       onAnswer: () => { if (VOWELS[v]) playSyll(id, v); },
-      explain: `${byId[id].name} + ${{ fatha: "фатха", kasra: "касра", damma: "дамма", fathatan: "фатхатан", kasratan: "касратан", dammatan: "даммтан" }[v]} = «${right}».`,
-    }, [trOpt(right, true), ...shuffle(alts).slice(0, 3).map((t) => trOpt(t, false))]);
+      explain: `${byId[id].name} + ${{ fatha: "фатха", kasra: "касра", damma: "дамма", fathatan: "фатхатан", kasratan: "касратан", dammatan: "дамматан" }[v]} = «${right}».`,
+    }, [trOpt(right, true), ...alts.map((t) => trOpt(t, false))]);
   });
 };
 G.syllableRev = (o) => Array.from({ length: o.n }, () => {
   const vs = o.vowels || ["fatha", "kasra", "damma"];
   const id = pick(SYL_LETTERS), v = pick(vs);
-  // неверные варианты: только с уже пройденными огласовками; не хватает: похожие буквы
-  const others = vs.filter((x) => x !== v).map((x) => sylText(id, x));
-  // буквы с такой же подписью (ث и س, обе «с») в варианты не идут: иначе верных ответов два
-  const sim = similarLetters(id, 28, SYL_LETTERS).filter((x) => sylTr(x, v) !== sylTr(id, v)).slice(0, 3 - others.length).map((x) => sylText(x, v));
+  // неверные варианты: только с уже пройденными огласовками. Буквы с такой же подписью (ث и س, обе «с») вместе не идут: иначе верных ответов два
+  const near = similarLetters(id, 28, SYL_LETTERS).filter((x) => SYL_LETTERS.includes(x) && sylTr(x, v) !== sylTr(id, v));
+  const four = vs.length > 1 && syllableSquare(id, v, near, vs, sylTr);
+  const wrong = four ? four.slice(1).map(([i, x]) => sylText(i, x)) : near.slice(0, 3).map((x) => sylText(x, v));
   return withOpts({ kind: "syllableRev", key: "V:" + v, layout: "grid4",
     prompt: () => h("div.q-center", null, promptText("Найдите слог"), h("div.q-tr", null, tr(sylTr(id, v)))),
-  }, [arOpt(sylText(id, v), true, "opt-letter"), ...[...others, ...sim].map((t) => arOpt(t, false, "opt-letter"))]);
+  }, [arOpt(sylText(id, v), true, "opt-letter"), ...wrong.map((t) => arOpt(t, false, "opt-letter"))]);
 });
 
-// Неверные варианты чтения: меняем гласную, долготу, удвоение, танвин
-// Какие гласные бывают на месте гласной v после начала слова s: после тяжёлых, «о ы у», после «р»: «о и у», иначе «а и у».
-// «с», «д», «з» бывают и лёгкими, и тяжёлыми (ص ض ظ пишутся так же): тяжёлую выдаёт сама гласная, «о» или «ы».
-const vowelsAfter = (s, v = "") => (/р[аиуоы]*$/.test(s) ? ["о", "и", "у"] : "оы".includes(v || "-") || /(тӀ|гӀ|къ|х)[аиуоы]*$/.test(s) ? ["о", "ы", "у"] : ["а", "и", "у"]);
-function mutateTr(t) {
-  const out = new Set();
-  const chars = [...t];
-  for (let i = 0; i < chars.length; i++) {
-    if (!"аиуоы".includes(chars[i])) continue;
-    const V = vowelsAfter(chars.slice(0, i).join(""), chars[i]);
-    const long = chars[i + 1] === chars[i] || chars[i - 1] === chars[i];
-    for (const v of V) if (v !== chars[i] && !long) { const c = [...chars]; c[i] = v; out.add(c.join("")); }
-    if (long && chars[i + 1] === chars[i]) { const c = [...chars]; c.splice(i, 1); out.add(c.join("")); }
-    if (!long) { const c = [...chars]; c.splice(i, 0, chars[i]); out.add(c.join("")); }
-  }
-  const dbl = t.match(/([бвгджзйклмнрстфхшӀ])\1/);
-  if (dbl) out.add(t.replace(dbl[0], dbl[1]));
-  if (/[аиуоы]н$/.test(t)) { const V = vowelsAfter(t.slice(0, -2), t.at(-2)); out.add(t.slice(0, -1)); out.add(t.slice(0, -2) + V[(V.indexOf(t.at(-2)) + 1) % 3] + "н"); }
-  out.delete(t);
-  return [...out];
-}
-function readOptions(w, n = 3) {
-  let m = shuffle(mutateTr(w.tr));
-  // предпочитаем «близкие» ошибки в начале слова и в середине
-  return m.slice(0, n);
-}
+// Слова шага. only: «aa», когда из долгих гласных пройдена только «аа» (урок 7.1)
+const wordScope = (o, level) => ({ level, need: o.need || "", avoid: o.avoid || "", maxLen: o.maxLen || 6, filter: o.only === "aa" ? (w) => !/уу|ии|ыы/.test(w.tr) : null });
 G.readWord = (o) => {
-  const pool = o.words || lessonWords({ level: o.level, need: o.need || "", avoid: o.avoid || "", maxLen: o.maxLen || 6 }, o.n);
+  const pool = o.words || lessonWords(wordScope(o, o.level), o.n);
   return (o.words || sample(pool.slice(0, 250), o.n)).map((w) => {
-    const wrong = readOptions(w, 3);
-    return withOpts({ kind: "readWord", key: "W:" + (o.level || w.L), word: w, layout: "grid2",
+    const wrong = wrongReadings(w.tr);
+    return wrong && withOpts({ kind: "readWord", key: "W:" + (o.level || w.L), word: w, layout: "grid2",
       prompt: () => h("div.q-center", null, promptText("Как читается слово?", "Прочитайте вслух, потом выберите."), ar(w.d, { cls: "q-word" })),
       after: () => wordChip(w, { showTr: true, big: true }),
       onAnswer: () => playWord(w.a),
@@ -315,29 +299,22 @@ function similarWords(w, pool, n) {
   return pool.filter((x) => x !== w && x.skel !== w.skel && x.tr !== w.tr).map((x) => [sc(x) + Math.random(), x]).sort((a, b) => b[0] - a[0]).map((x) => x[1])
     .filter((x, i, all) => i < 40 && all.findIndex((y) => y.tr === x.tr) === i).slice(0, n); // مِمَّا и مِّمَّا звучат одинаково: в вариантах одно из них
 }
-// Последнюю огласовку не меняем: в записи слова из конца аята чтец её не произносит (вакф), и на слух варианты не различить.
-function mutateAr(d) {
-  const swaps = [[M.FATHA, M.KASRA], [M.KASRA, M.DAMMA], [M.DAMMA, M.FATHA], [M.FATHA, M.DAMMA]];
-  const cs = clusters(d);
-  const n = cs.findLastIndex((c) => c.b !== "ا" || c.m);
-  if (n < 1) return null;
-  for (let t = 0; t < 12; t++) {
-    const i = Math.floor(Math.random() * n);
-    const [a, b] = pick(swaps);
-    if (cs[i].m.includes(a)) {
-      const c2 = cs.map((c, j) => (j === i ? c.b + c.m.replace(a, b) : c.b + c.m)).join("");
-      if (c2 !== d) return c2;
-    }
+/** Неверные варианты на слух: слово с другой гласной, похожее слово и оно же с другой гласной. Так у каждого варианта есть «двойник». */
+function listenWrong(w, pool) {
+  const near = similarWords(w, pool, 12), twin = wrongVowel(w.d);
+  for (const x of twin ? near : []) for (let k = 0; k < 4; k++) {
+    const twin2 = wrongVowel(x.d), four = twin2 && [w.d, twin, x.d, twin2];
+    if (four && new Set(four.map((d) => translit(stripStops(d)))).size === 4) return four.slice(1);
   }
-  return null;
+  // двойника нет (короткое слово): похожие слова вокруг случайного из них, а не вокруг верного
+  const c = pick(near), round = Math.random() < 0.25 || !c ? near : [c, ...similarWords(c, pool, 8).filter((x) => x !== w && x.tr !== w.tr)];
+  return round.slice(0, 3).map((x) => x.d);
 }
 G.listenWord = (o) => {
-  const pool = lessonWords({ level: o.level || "full", need: o.need || "", avoid: o.avoid || "", maxLen: o.maxLen || 6 }, o.n);
+  const pool = lessonWords(wordScope(o, o.level || "full"), o.n);
   return (o.words || sample(pool.slice(0, 250), o.n)).map((w) => {
     preloadWord(w.a);
-    const sim = similarWords(w, o.words ? words({ level: w.L, maxLen: 7 }) : pool, 3);
-    const mut = mutateAr(w.d);
-    const opts = [arOpt(w.d, true), ...(mut ? [arOpt(mut, false)] : []), ...sim.filter((x) => !mut || x.tr !== translit(mut)).slice(0, mut ? 2 : 3).map((x) => arOpt(x.d, false))];
+    const opts = [arOpt(w.d, true), ...listenWrong(w, o.words ? words({ level: w.L, maxLen: 7 }) : pool).map((d) => arOpt(d, false))];
     return withOpts({ kind: "listenWord", key: "W:" + (o.level || w.L), word: w, layout: "list-ar",
       play: () => playWord(w.a),
       prompt: () => promptText("Какое слово прочитал чтец?", "Можно слушать сколько угодно раз."),
@@ -405,7 +382,7 @@ const ref = (x) => h("span.ref", null, `${x.s}:${x.a}`);
  * Слова аята, где есть правило: [true, false…]; null: аят для вопроса «найди правило» не годится.
  * Естественный мадд считаем по буквам (naturalMadd): разметка цветом отмечает только часть его случаев, и верные слова шли в ошибку.
  */
-export function ruleHits(words, code, max = 9) {
+export function ruleHits(words, code, max = 9, stop = false) {
   if (words.length < 3 || words.length > max) return null;
   let hits;
   if (code === "n") {
@@ -413,19 +390,24 @@ export function ruleHits(words, code, max = 9) {
     if (all.some((x) => x.soft && !x.hits.length)) return null; // есть слово, о котором можно спорить
     hits = all.map((x) => x.hits.length > 0);
   } else hits = words.map((w) => rulesIn(w).includes(code));
+  // калькаля до урока 12.2: в аяте есть хотя бы одна такая буква с сукуном. О конце слова на остановке говорит урок 12.2
+  if (code === "q" && !stop && !words.some((w, i) => hits[i] && /[قطبجد]\u06E1/.test(plain(w)))) return null;
   return hits.includes(true) && hits.includes(false) ? hits : null;
 }
 const SURAH_MAX = 14; // в уроке суры аяты длиннее
 /** Есть ли в суре аят для вопроса «найди правило». */
-export const canSpot = (data, code) => data.v.some((v) => ruleHits(v[0], code, SURAH_MAX));
+export const canSpot = (data, code) => data.v.some((v) => ruleHits(v[0], code, SURAH_MAX, learned("12.2")));
 
 G.ruleSpot = async (o) => {
   const idx = await ruleIndex();
   // аяты, где правило есть, но не во всех словах, и аят не слишком длинный
   const verses = new Map();
   for (const x of idx) { const k = x.s + ":" + x.a; if (!verses.has(k)) verses.set(k, { s: x.s, a: x.a, words: x.words, seg: x.seg, after: x.after }); }
-  const cand = [...verses.values()].filter((v) => (!o.surah || v.s === o.surah) && (v.hits = ruleHits(v.words, o.code, o.surah ? SURAH_MAX : 9)));
-  return sample(cand, o.n).map((v) => ({ kind: "ruleSpot", key: "R:" + o.code,
+  const cand = [...verses.values()].filter((v) => (!o.surah || v.s === o.surah) && (v.hits = ruleHits(v.words, o.code, o.surah ? SURAH_MAX : 9, o.stop ?? learned("12.2"))));
+  // нужное слово часто стоит последним (артикль, калькаля): такие аяты берём не чаще одного из трёх, иначе ответ виден без знания правила
+  const end = cand.filter((v) => v.hits.at(-1)), mid = cand.filter((v) => !v.hits.at(-1)), some = Array.from({ length: o.n }).filter(() => Math.random() < 0.3).length;
+  const list = [...sample(end, Math.max(some, o.n - mid.length))], got = shuffle([...list, ...sample(mid, o.n - list.length)]);
+  return got.map((v) => ({ kind: "ruleSpot", key: "R:" + o.code,
     prompt: () => promptText(`Нажмите на слово, где есть **«${RULES[o.code].name}»**`, RULES[o.code].short),
     explain: RULES[o.code].text,
     custom: (api) => {
@@ -510,12 +492,45 @@ G.ruleName = async (o) => {
   }, [textOpt(RULES[c].name, true), ...sample(o.codes.filter((k) => k !== c && RULES[k].name !== RULES[c].name), 3).map((k) => textOpt(RULES[k].name, false))]));
 };
 const COUNT = { n: "2 хараката", p: "2, 4 или 6", o: "4-5 харакатов", u: "4-5 харакатов", x: "6 харакатов" };
+const MADDS = ["n", "p", "o", "u", "x"];
+// kinds: какие мадды уже пройдены. Незнакомых длин среди ответов нет. Длины спрашиваем поровну: связанный и разделённый мадд одной длины
 G.maddCount = async (o) => {
-  const items = await pickRuleWords(o.only || ["n", "p", "o", "u", "x"], o.n);
+  const kinds = o.kinds || MADDS;
+  const counts = uniq(kinds.map((c) => COUNT[c]));
+  const items = await pickRuleWords(o.only || cycle(counts, o.n).map((t) => pick(kinds.filter((c) => COUNT[c] === t))), o.n);
+  if (counts.length < 2) counts.push("1 харакат"); // короткая гласная, урок 7.1
   return items.map(({ x, c }) => withOpts({ kind: "maddCount", key: "R:" + c, layout: "grid2",
     prompt: () => h("div", null, promptText("Сколько тянуть выделенный мадд?"), ruleSnippet(x, c)),
     explain: `${RULES[c].name}: ${RULES[c].short}. ${RULES[c].text}`, after: () => ruleSnippet(x, c, { colors: true }),
-  }, uniq(Object.values(COUNT)).map((t) => textOpt(t, t === COUNT[c]))));
+  }, counts.map((t) => textOpt(t, t === COUNT[c]))));
+};
+/**
+ * Мадд при остановке: будет ли он на последнем слове аята. Раньше просили найти слово с этим маддом, а он всегда в последнем слове: ответ был
+ * виден без знания правила (аудит 2026-12-30). «Нет»: перед последним звуком короткая гласная или согласная, но не мягкие «й» и «в» (лин).
+ */
+export function stopMadd(w) {
+  if (rulesIn(w).includes("p")) return true;
+  const d = stripStops(plain(w)), kind = waqfKind(d);
+  if (!["vowel", "tan", "ta"].includes(kind)) return null;
+  const end = waqfTr({ d, tr: translit(d) }).match(/([аиуоы]+)([^аиуоы]+)$/);
+  return end && end[1].length === 1 && !/[йв]/.test(end[2]) && !d.includes(M.MADDAH) ? false : null;
+}
+G.stopMadd = async (o) => {
+  const last = (await ruleIndex()).filter((x) => x.wi === x.words.length - 1).map((x) => [x, stopMadd(x.w)]);
+  const yes = last.filter(([, v]) => v), no = last.filter(([, v]) => v === false);
+  return cycle([true, false], o.n).map((v) => {
+    const [x] = pick(v ? yes : no);
+    const word = (parts) => {
+      const b = h("button.sn-btn", { type: "button", "aria-label": "Послушать" }, h("span.ar", { dir: "rtl", lang: "ar" }, arParts(h("span.sn-word"), parts)));
+      b.addEventListener("click", () => playSpan(x.s, x.a, x.wi, x.wi, { seg: x.seg }));
+      return h("div.q-center", null, h("div.snippet", { dir: "rtl" }, b), h("div.verse-ref", null, `Сура ${x.s}, аят ${x.a}, последнее слово`));
+    };
+    return withOpts({ kind: "stopMadd", key: "R:p", layout: "list",
+      prompt: () => h("div", null, promptText("Вы остановились на этом слове. Есть ли здесь мадд при остановке?", "Смотрите, что стоит перед последней буквой."), word([[stripStops(plain(x.w)), ""]])),
+      explain: v ? "Перед последней буквой стоит буква мадда или лин: на остановке тянем 2, 4 или 6 харакатов." : "Перед последней буквой нет ни буквы мадда, ни лин. На остановке ничего не тянем.",
+      after: () => word(parseMarkup(stripStops(x.w)).map(([t, c]) => [t, v && c === "p" ? "tj r-p" : ""])),
+    }, [textOpt("Да, тянем 2, 4 или 6", v), textOpt("Нет, не тянем", !v)]);
+  });
 };
 const THROAT = "ءأإؤئهعحغخ";
 G.nunRule = async (o) => {
@@ -531,7 +546,8 @@ G.nunRule = async (o) => {
     for (const c of ["d", "D", "i", "f"]) if (endsNun && parseMarkup(x.w).some(([, cc], i, arr) => cc === c && i === arr.length - 1)) pools[c].push(x);
     if (endsNun && THROAT.includes(plain(next)[0])) pools.izhar.push(x);
   }
-  const kinds = o.kinds || (o.only?.includes("izhar") ? ["izhar", "izhar", pick(["d", "i", "f", "D"])] : ["izhar", "d", "D", "i", "f"]);
+  // only: пройден один изхар (урок 10.1). Спрашиваем только о нём: «изхар или нет», без названий следующих правил
+  const one = !!o.only?.includes("izhar"), kinds = one ? ["izhar", pick(["d", "i", "f", "D"])] : ["izhar", "d", "D", "i", "f"];
   return cycle(kinds, o.n).map((k) => {
     const x = pick(pools[k]);
     if (!x) return null;
@@ -548,7 +564,11 @@ G.nunRule = async (o) => {
       return h("div.q-center", null, b, h("div.verse-ref", null, `Сура ${x.s}, аят ${x.a}`));
     };
     const why = { izhar: "После нун сакины или танвина стоит горловая буква: читаем ясно.", d: RULES.d.text, D: RULES.D.text, i: RULES.i.text, f: RULES.f.text }[k];
-    return withOpts({ kind: "nunRule", key: "R:" + (k === "izhar" ? "izhar" : k), layout: "grid2",
+    if (one) return withOpts({ kind: "nunRule", key: "R:izhar", layout: "list",
+      prompt: () => h("div", null, promptText("Нун сакина или танвин звучит здесь ясно?", "Смотрите на следующую букву."), box()),
+      explain: k === "izhar" ? why : "Следующая буква не горловая, значит это не изхар: «н» звучит не так ясно.",
+    }, [textOpt("Да, это изхар", k === "izhar"), textOpt("Нет, правило другое", k !== "izhar")]);
+    return withOpts({ kind: "nunRule", key: "R:" + k, layout: "grid2",
       prompt: () => h("div", null, promptText("Какое правило нун сакины / танвина?", "Смотрите на следующую букву."), box()),
       explain: why,
     }, ["Изхар", "Идгам", "Икляб", "Ихфа"].map((t) => textOpt(t, t === name)));
@@ -561,7 +581,8 @@ G.sunMoon = (o) => {
   // Глаголы (ٱلۡتَقَى): лям с сукуном перед солнечной буквой, это не артикль.
   const article = (d) => { const cs = clusters(d), sukun = /[\u0652\u06E1]/.test(cs[1].m); return !cs[1].m.includes(M.SHADDA) && !!cs[2] && sukun !== SOLAR.has(cs[2].b); };
   const pool = words({ level: "full", maxLen: 7, filter: (w) => /^ٱل/.test(w.d) && !/^ٱلل/.test(w.d) && w.f.includes("w") && article(w.d) });
-  return sample(pool.slice(0, 400), o.n).map((w) => {
+  const solarW = (w) => clusters(w.d)[2]?.m.includes(M.SHADDA);
+  return evenly(pool.filter(solarW).slice(0, 200), pool.filter((w) => !solarW(w)).slice(0, 200), o.n).map((w) => {
     const cs = clusters(w.d);
     const lamSukun = cs[1] && (cs[1].m.includes(M.SUKUN_Q) || cs[1].m.includes(M.SUKUN));
     const solar = !lamSukun && cs[2]?.m.includes(M.SHADDA);
@@ -655,17 +676,10 @@ G.waqfForm = (o) => {
     }, [trOpt(stop, true), ...wrong.map((t) => trOpt(t, false))]);
   });
 };
-/** Верное чтение слова на остановке и два неверных: их сверяет tools/audit/exercise-check.mjs. */
+/** Верное чтение слова на остановке и три неверных (js/options.js): их сверяют exercise-check и guess-check в tools/audit. */
 export function waqfQuestion(w) {
-  const kind = waqfKind(w.d), stop = waqfTr(w), noN = w.tr.replace(/н$/, "");
-  const wrong = kind === "long" ? [stop.replace(/(.)\1$/, "$1"), stop.replace(/(.)\1$/, "")]
-    : kind === "ta" ? [w.tr, noN === w.tr ? w.tr.replace(/.$/, "") : noN]
-    : kind === "an" ? [w.tr.replace(/н(аа)?$/, "н"), stop.replace(/(.)\1$/, "")]
-    : kind === "tan" ? [w.tr, noN]
-    : kind === "sila" ? [w.tr, w.tr.replace(/.$/, "")]
-    : kind === "madd" ? [w.tr, w.tr.replace(/.$/, "")]
-    : [w.tr, stop + (w.tr.endsWith("у") ? "а" : "у")];
-  return { kind, stop, wrong: uniq(wrong).filter((x) => x && x !== stop) };
+  const kind = waqfKind(w.d), stop = waqfTr(w);
+  return { kind, stop, wrong: wrongStops({ tr: w.tr, stop, kind }) };
 }
 const STOPS = [["ۘ", "Обязательная остановка"], ["ۙ", "Здесь не останавливаться"], ["ۚ", "Остановка и продолжение равны"], ["ۖ", "Лучше продолжить"], ["ۗ", "Лучше остановиться"], ["ۛ", "Остановиться на одном из двух мест"]];
 G.stopSign = (o) => cycle(o.sign ? STOPS.filter((x) => x[0] === o.sign) : STOPS, o.n).map(([s, meaning]) => withOpts({ kind: "stopSign", key: "S:" + s, layout: "list",
@@ -702,12 +716,14 @@ export function stepForKey(key) {
   if (t === "W") return { t: "ex", k: pick1(["readWord", "listenWord"]), n: 1, level: v };
   if (t === "P") return { t: "ex", k: "pairListen", n: 1, pairs: [v.split("-")] };
   if (t === "R") {
-    if (v === "izhar") return { t: "ex", k: "nunRule", n: 1, kinds: ["izhar"] };
+    if (v === "izhar") return { t: "ex", k: "nunRule", n: 1, only: ["izhar"] };
     if (v === "allah") return { t: "ex", k: "allahLam", n: 1 };
     if (v === "ra") return { t: "ex", k: "raRule", n: 1 };
     if (v === "l") return { t: "ex", k: "sunMoon", n: 1 };
     if (v === "k" || v === "j") return { t: "ex", k: "ruleName", n: 1, only: [v], codes: ["j", "k", "D", "d", "f"] }; // в учебных сурах их почти нет: примеры со всего Корана
-    if (["n", "p", "o", "u", "x"].includes(v) && Math.random() < 0.5) return { t: "ex", k: "maddCount", n: 1, only: [v] };
+    // мадд при остановке всегда в последнем слове аята, а аятов с обязательным маддом шесть: «найди слово» о них не спрашиваем
+    if (v === "p" && Math.random() < 0.5) return { t: "ex", k: "stopMadd", n: 1 };
+    if (v === "p" || v === "x" || (MADDS.includes(v) && Math.random() < 0.5)) { const known = learnedRules(); return { t: "ex", k: "maddCount", n: 1, only: [v], kinds: MADDS.filter((c) => c === v || known.has(c)) }; }
     return { t: "ex", k: "ruleSpot", n: 1, code: v };
   }
   if (t === "S") return v === "waqf" ? { t: "ex", k: "waqfForm", n: 1 } : { t: "ex", k: "stopSign", n: 1, sign: v };

@@ -400,7 +400,11 @@ export function toast(msg, ms = 2600) {
   t._tm = setTimeout(() => t.classList.remove("show"), ms);
 }
 
-export function modal(content, { onClose, cls = "" } = {}) {
+// Пока открыто окно, экран под ним закрыт и для клавиатуры, и для программы чтения с экрана (3.8.0, аудит 2026-12-30: Tab уходил под окно)
+const behind = () => { const on = !!document.querySelector("#modal-root .modal-wrap:not(.out)"); for (const el of document.querySelectorAll("#app, .fb-tab")) el.inert = on; };
+let named = 0;
+/** Окно. Имя для программы чтения с экрана: его заголовок, без заголовка name. */
+export function modal(content, { onClose, cls = "", name = "Окно" } = {}) {
   const root = $("#modal-root");
   const back = document.activeElement; // кнопка, которая открыла окно: после закрытия фокус возвращается на неё
   let closed = false;
@@ -408,6 +412,7 @@ export function modal(content, { onClose, cls = "" } = {}) {
     if (closed) return;
     closed = true;
     wrap.classList.add("out"); setTimeout(() => wrap.remove(), 200);
+    behind(); // до возврата фокуса: на закрытом экране он не встанет
     document.removeEventListener("keydown", esc); removeEventListener("hashchange", close);
     // перешли на другой экран: возвращаться некуда; в поле ввода не возвращаем, чтобы не открылась клавиатура
     if (e?.type !== "hashchange" && back?.isConnected && !back.matches("input, textarea, [contenteditable]")) back.focus({ preventScroll: true });
@@ -418,7 +423,11 @@ export function modal(content, { onClose, cls = "" } = {}) {
     h("button.modal-x", { type: "button", "aria-label": "Закрыть", onclick: close }, icon("close")),
     typeof content === "function" ? content(close) : content);
   const wrap = h("div.modal-wrap", { onclick: (e) => e.target === wrap && close() }, box);
+  const title = box.querySelector("h1, h2, h3"), letter = box.querySelector(".lc-name");
+  if (title) box.setAttribute("aria-labelledby", title.id ||= "modal-" + ++named);
+  else box.setAttribute("aria-label", letter ? `Буква ${letter.firstChild.textContent}` : you(name));
   root.append(wrap);
+  behind();
   document.addEventListener("keydown", esc);
   addEventListener("hashchange", close); // перешли на другой экран: окно не остаётся висеть поверх него
   requestAnimationFrame(() => box.querySelector("button:not(.modal-x), a")?.focus?.());

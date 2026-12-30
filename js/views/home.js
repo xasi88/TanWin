@@ -12,6 +12,7 @@ import { homeLine, studentName } from "../tutor.js";
 import { NEWS, SHARE_LETTER } from "../version.js";
 import { tourWaits, startTour } from "../tour.js";
 import { track, user, whoParams } from "../usage.js";
+import { inTelegram } from "../tg.js";
 
 const hue = (u) => `var(--c-${u.hue})`;
 const unitOfLesson = (id) => UNITS.find((u) => u.lessons.some((l) => l.id === id));
@@ -113,9 +114,11 @@ function pathTour() {
   ];
 }
 
+/** Привязан ли Telegram: запись js/cloud.js (сам он загружается позже «Пути»). */
+const linkedCloud = () => { try { return !!JSON.parse(localStorage.getItem("tanwin.cloud"))?.refresh; } catch { return false; } };
 /** Раз в неделю: «сохраните копию прогресса»: на случай очистки данных браузера или смены телефона. */
 function backupCard() {
-  if (!backupDue()) return null;
+  if (!backupDue() || inTelegram || linkedCloud()) return null; // Telegram привязан: копия прогресса уже есть в облаке
   const more = import("./more.js"); // заранее: «Поделиться» на телефоне открывается только сразу после нажатия
   more.catch(() => {});
   const card = h("div.card.backup-card", null,

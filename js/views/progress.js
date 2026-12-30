@@ -62,7 +62,7 @@ function calendar() {
     h("div.cal", { role: "img", "aria-label": `За две недели: ${days(lessonDays, "день", "дня", "дней")} с уроками, ${days(readDays, "день", "дня", "дней")} с чтением Корана` },
       ...ds.map((d, i) => h("div.cal-day", { class: i === ds.length - 1 ? "today" : "", title: `${d.d}: уроков ${d.n}${read(d.d) ? ", читали Коран" : ""}` },
         h("i.cal-l", { class: d.met ? "met" : d.n || d.xp ? "on" : "" }), h("i.cal-q", { class: read(d.d) ? "on" : "" }), h("small", null, WD[d.wd])))),
-    h("p.pg-sum", null, h("b", null, "Уроки: "), `${days(lessonDays, "день", "дня", "дней")} из 14, цель дня (${days(goal, "урок", "урока", "уроков")}) выполнена в ${met}`),
+    h("p.pg-sum", null, h("b", null, "Уроки: "), `${days(lessonDays, "день", "дня", "дней")} из 14${lessonDays ? `, цель дня (${days(goal, "урок", "урока", "уроков")}) выполнена в ${met} из них` : ""}`),
     h("p.pg-sum", null, h("b", null, "Коран: "), `${days(readDays, "день", "дня", "дней")} из 14`));
 }
 

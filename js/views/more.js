@@ -1,6 +1,6 @@
 // «Ещё»: разделы по группам (учимся, о TanWin, связь) и об источниках. «Настройки»: отдельный экран #/settings (с 3.0).
 import { h, ar, icon, toast, confirmBox, plural, SIZES, AR_FONTS, arFont, keep } from "../ui.js";
-import { store, backupDone } from "../store.js";
+import { store, backupDone, setDayGoal } from "../store.js";
 import { RECITERS, reciterOf, EDITION_NOTE } from "../data.js";
 import { go, installApp, checkUpdate } from "../app.js";
 import { isInstalled, isStandalone, onInstallChange, whereIcon } from "../install.js";
@@ -166,7 +166,7 @@ export function SettingsView() {
       const when = exported ? ", сохранён " + dateRu(exported, true) : "";
       if (!(await confirmBox("Заменить прогресс?", `В файле: ${lessons} ${lessonsWord(lessons)}${when}. Сейчас на устройстве: ${now} ${lessonsWord(now)}. Нынешний прогресс сохранится: вернуть его можно здесь же, кнопкой «Вернуть как было».`, "Заменить", "Отмена"))) return;
       store.import(text); toast("Прогресс загружен ✓"); go("/");
-    } catch (e) { toast("Не удалось загрузить: " + e.message); }
+    } catch (e) { console.error(e); toast(/[а-я]/i.test(e?.message) ? "Не удалось загрузить: " + e.message : "Это не файл прогресса TanWin, или он повреждён. Выберите файл, который вы сохраняли в «Настройках».", 6000); }
   });
   const undo = store.undoInfo();
   const undoImport = async () => {
@@ -189,7 +189,7 @@ export function SettingsView() {
       seg("Обращение", [["vy", keep("На «вы»")], ["ty", keep("На «ты»")]], s.profile.form || "vy", profile("form")),
       seg("Кто учится", [["", "Не указано"], ["m", "Ученик"], ["f", "Ученица"]], s.profile.gender || "", profile("gender")),
       h("small.muted.set-note", null, keep("От этого зависят слова в уроках: «прочитал» или «прочитала», «нажмите» или «нажми».")),
-      seg("Цель дня", [[1, "1 урок"], [2, "2 урока"], [3, "3 урока"]], s.profile.goalLessons || 1, (v) => store.set((st) => { st.profile.goalLessons = v; })),
+      seg("Цель дня", [[1, "1 урок"], [2, "2 урока"], [3, "3 урока"]], s.profile.goalLessons || 1, (v) => setDayGoal(v)),
       h("small.muted.set-note", null, "Засчитывается урок, урок суры, проверка или тренировка, пройденные до конца.")),
     group("t-sky", "sun", "Вид",
       seg("Оформление", [["bright", "Яркое"], ["calm", "Спокойное"]], s.settings.look || "bright", set("look")),

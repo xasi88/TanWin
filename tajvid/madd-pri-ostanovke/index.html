@@ -46,7 +46,7 @@
         <h2>Читаем дальше или остановились?</h2>
         
         <div class="cmp" style="--n:2"><div style="--rc:var(--r-n)"><b>2</b><small>хараката</small><span>Читаем дальше</span><button class="word" type="button" data-play="https://everyayah.com/data/Husary_Muallim_128kbps/001007.mp3" data-from="410" data-to="1110"><span class="ar" lang="ar" dir="rtl">صِ‍<span class="tj r-n">‍رَٰ</span>طَ</span></button></div><div style="--rc:var(--r-p)"><b>2, 4, 6</b><small>харакатов</small><span>Остановились на слове</span><button class="word" type="button" data-play="https://everyayah.com/data/Husary_Muallim_128kbps/001003.mp3" data-from="1540" data-to="3050"><span class="ar" lang="ar" dir="rtl">ٱلرَّ<span class="tj r-p">حِي‍</span><span class="tj r-C">‍مِ</span></span></button></div></div>
-        <p class="note">Буква та же. Длину меняет остановка.</p>
+        <p class="note">Гласная долгая в обоих словах. Длиннее она становится от остановки.</p>
       </section>
       <section class="card theory">
         <p class="kicker">Два случая</p>
@@ -56,8 +56,8 @@
         <p class="note">Можно 2, 4 или 6 харакатов. Выберите одну длину и держите её во всём чтении.</p>
       </section>
       <section class="card rule" style="--rc:var(--r-p)">
-        <div class="rule-head"><i></i><div><h2>Допустимый мадд</h2><div class="muted">2, 4 или 6 харакатов</div></div></div>
-        <p>Мадд Ӏарид лис-сукун: долгая гласная перед последней буквой слова, на котором мы остановились. Можно тянуть на 2, 4 или 6 харакатов (одинаково во всём чтении).</p>
+        <div class="rule-head"><i></i><div><h2>Мадд при остановке</h2><div class="muted">2, 4 или 6 харакатов</div></div></div>
+        <p>Мадд Ӏарид лис-сукун, его называют и «допустимый мадд»: долгая гласная перед последней буквой слова, на котором мы остановились. Можно тянуть на 2, 4 или 6 харакатов (одинаково во всём чтении).</p>
         <p class="label">Примеры из Корана: нажмите, чтобы послушать</p>
         <div class="words"><button class="word" type="button" data-play="https://everyayah.com/data/Husary_Muallim_128kbps/001001.mp3" data-from="2760" data-to="4300"><span class="ar" lang="ar" dir="rtl">ٱلرَّ<span class="tj r-p">حِي‍</span><span class="tj r-C">‍مِ</span></span><small>1:1</small></button><button class="word" type="button" data-play="https://everyayah.com/data/Husary_Muallim_128kbps/001004.mp3" data-from="1770" data-to="3040"><span class="ar" lang="ar" dir="rtl">ٱل‍<span class="tj r-p">‍دِّي‍</span><span class="tj r-C">‍نِ</span></span><small>1:4</small></button><button class="word" type="button" data-play="https://everyayah.com/data/Husary_Muallim_128kbps/001005.mp3" data-from="3790" data-to="5490"><span class="ar" lang="ar" dir="rtl">نَسۡتَ‍<span class="tj r-p">‍عِي‍</span><span class="tj r-C">‍نُ</span></span><small>1:5</small></button><button class="word" type="button" data-play="https://everyayah.com/data/Husary_Muallim_128kbps/001007.mp3" data-from="11840" data-to="16700"><span class="ar" lang="ar" dir="rtl">ٱلضَّآ<span class="tj r-p">لِّي‍</span><span class="tj r-C">‍نَ</span></span><small>1:7</small></button></div>
         <p class="muted">Подсвечена последняя буква: на остановке она получает сукун, поэтому мадд можно тянуть дольше.</p>
@@ -80,7 +80,15 @@
   </footer>
   <script>
 (function () {
-  var a = new Audio(), tick = 0;
+  var a = new Audio(), tick = 0, hint = 0;
+  // запись не дошла: говорим об этом, а не молчим
+  function fail(e) {
+    if (e && e.name === "AbortError") return; // нажали следующую кнопку, прежняя запись прервана
+    var n = document.getElementById("snd-note");
+    if (!n) { n = document.createElement("p"); n.id = "snd-note"; n.className = "snd-note"; n.setAttribute("role", "status"); document.body.appendChild(n); }
+    n.textContent = "Звук не загружается. Проверьте интернет. Не помогло? Включите или выключите VPN.";
+    clearTimeout(hint); hint = setTimeout(function () { n.remove(); }, 6000);
+  }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-play]");
     if (b) {
@@ -88,8 +96,8 @@
       var from = +b.getAttribute("data-from") || 0, to = +b.getAttribute("data-to") || 0; // кусок аята, мс
       clearInterval(tick);
       if (to) tick = setInterval(function () { if (a.currentTime * 1000 >= to) { a.pause(); clearInterval(tick); } }, 20);
-      a.onended = nx ? function () { a.onended = null; a.src = nx; a.play().catch(function () {}); } : null;
-      a.src = b.getAttribute("data-play") + (from ? "#t=" + (from / 1000).toFixed(2) : ""); a.play().catch(function () {});
+      a.onended = nx ? function () { a.onended = null; a.src = nx; a.play().catch(fail); } : null;
+      a.src = b.getAttribute("data-play") + (from ? "#t=" + (from / 1000).toFixed(2) : ""); a.play().catch(fail);
     }
     if (e.target.closest("[data-app]")) {
       if (window.ym) ym(113307386, "reachGoal", "page_to_app", { "Страница": location.pathname });
@@ -98,7 +106,7 @@
   });
   var off = false;
   try { off = JSON.parse(localStorage.getItem("tanwin.v2")).settings.analytics === false; } catch (e) {}
-  if (off || /^(localhost|127\.)/.test(location.hostname)) return;
+  if (off || location.hostname !== "tanwin.xasi88.ru") return; // пробная ссылка и компьютер разработчика в счёт не идут
   !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="gu mu yu bu ku init Qu Zu Wu Vu Yu el Gu ec zu lc uc cc hc dc vc capture getExtension Ju fu mc calculateEventProperties gc register register_once register_for_session unregister unregister_for_session wc Uu yc getFeatureFlag getFeatureFlagPayload getFeatureFlagResult getAllFeatureFlags isFeatureEnabled reloadFeatureFlags updateFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys onActiveMatchingSurveysChanged renderSurvey displaySurvey cancelPendingSurvey canRenderSurvey canRenderSurveyAsync kc identify setPersonProperties unsetPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset Sc shutdown setIdentity clearIdentity get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException addExceptionStep captureLog startExceptionAutocapture stopExceptionAutocapture loadToolbar get_property getSessionProperty bc rc createPersonProfile setInternalOrTestUser Cu xu opt_in_capturing opt_out_capturing $u has_opted_in_capturing has_opted_out_capturing get_explicit_consent_status is_capturing clear_opt_in_out_capturing nc debug il Os getPageViewId captureTraceFeedback captureTraceMetric Nu".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
   posthog.init("phc_CQYBVNzcuaRm2FYrLhC5uH8dpK9FHvUdFNxme3oLVNqe", { api_host: "https://eu.i.posthog.com", defaults: "2026-05-30", person_profiles: "identified_only", autocapture: false, capture_pageview: false, capture_pageleave: false, disable_session_recording: true, disable_surveys: true, capture_dead_clicks: false, persistence: "localStorage" });
   posthog.capture("$pageview", { title: document.title });

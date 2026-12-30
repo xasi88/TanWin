@@ -76,13 +76,13 @@
           <h2>Как проходят занятия</h2>
           <ul>
             <li>Короткие уроки: объяснение, затем упражнения: послушать, выбрать, прочитать самому.</li>
-            <li>Каждое слово и каждый аят звучат голосом чтеца: Махмуд Халиль аль-Хусари, Мишари Рашид аль-Афаси и Абу Бакр аш-Шатри.</li>
+            <li>Каждое слово и каждый аят звучат голосом чтеца. Аяты читают Махмуд Халиль аль-Хусари, Мишари Рашид аль-Афаси и Абу Бакр аш-Шатри.</li>
             <li>С первых слогов вы читаете настоящие слова Корана, а не выдуманные примеры.</li>
             <li>То, в чём вы ошиблись, возвращается на следующих занятиях, пока не запомнится.</li>
             <li>Можно записать свой голос и сравнить с чтецом.</li>
-            <li>Раздел «Коран»: весь мусхаф с цветной разметкой таджвида, закладками и целями чтения.</li>
-            <li>TanWin полностью бесплатный: все уроки и весь Коран открыты сразу, платных разделов и подписок нет.</li>
-            <li>Регистрация не нужна. TanWin устанавливается на телефон как приложение и работает без интернета.</li>
+            <li>Раздел «Мой Коран»: весь мусхаф с цветной разметкой таджвида, закладками и целями чтения.</li>
+            <li>TanWin полностью бесплатный: все уроки и весь Коран, без платных разделов и подписок.</li>
+            <li>Регистрация не нужна. TanWin устанавливается на телефон как приложение и работает без интернета. Звук можно скачать заранее.</li>
           </ul>
         </section>
         <section>
@@ -100,14 +100,30 @@
     // Запустилось (js/app.js ставит twStarted): молчим: медленную загрузку данных оно объясняет само
     function twFailed() {
       var v = document.getElementById("view");
-      if (v && !window.twStarted && (!v.firstChild || v.querySelector(".boot-about"))) v.innerHTML = '<div style="padding:48px 24px;text-align:center;font-family:sans-serif"><p style="font-size:1.1rem">TanWin пока не загрузился. Проверьте интернет.</p><p style="max-width:30rem;margin:12px auto;line-height:1.5">Если у вас включён VPN, попробуйте его выключить. Если выключен, попробуйте включить: иногда сайт не открывается именно из-за этого.</p><button onclick="twAgain()" style="margin-top:12px;padding:14px 28px;border:0;border-radius:14px;background:#12a37f;color:#fff;font-size:1rem;font-weight:700">Попробовать ещё раз</button></div>';
+      if (v && !window.twStarted && (!v.firstChild || v.querySelector(".boot-about"))) v.innerHTML = '<div style="padding:48px 24px;text-align:center;font-family:sans-serif"><p style="font-size:1.1rem">TanWin пока не загрузился. Проверьте интернет.</p><p style="max-width:30rem;margin:12px auto;line-height:1.5">Если у вас включён VPN, попробуйте его выключить. Если выключен, попробуйте включить: иногда сайт не открывается именно из-за этого.</p><button onclick="twAgain(true)" style="margin-top:12px;padding:14px 28px;border:0;border-radius:14px;background:#12a37f;color:#fff;font-size:1rem;font-weight:700">Попробовать ещё раз</button></div>';
     }
     // Открыть заново. Сначала скачиваем файлы программы, потом перезагружаем: Safari помнит, что файл не дошёл,
     // и после простой перезагрузки даже не спрашивает его снова (кнопка срабатывала только со второго раза)
-    function twAgain() {
-      var go = function () { location.reload(); };
-      setTimeout(go, 8000);
-      Promise.all([].map.call(document.querySelectorAll('link[rel="modulepreload"], link[rel="stylesheet"], script[type="module"]'), function (x) { return fetch(x.href || x.src).catch(function () {}); })).then(go);
+    // heal: человек нажал кнопку сам. Если на устройстве лежит программа, она не открылась: код берём с сервера заново (3.8.0)
+    function twAgain(heal) {
+      var go = function () { location.reload(); }, none = function () {}, get = function (u) { return fetch(u).catch(none); };
+      setTimeout(go, heal ? 20000 : 8000);
+      var sw = navigator.serviceWorker, list = [].map.call(document.querySelectorAll('link[rel="modulepreload"], link[rel="stylesheet"], script[type="module"]'), function (x) { return x.href || x.src; });
+      fetch("sw.js", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).catch(function () { return ""; }).then(function (t) {
+        // сервер отвечает: имена всех файлов программы знает sw.js, раздел мог не дойти любым из них
+        (t.match(/"js\/[^"]+\.js"/g) || []).forEach(function (x) { x = new URL(x.slice(1, -1), document.baseURI).href; if (list.indexOf(x) < 0) list.push(x); });
+        return heal && t && sw && sw.controller ? twHeal(sw) : 0;
+      }).catch(none).then(function () { return Promise.all(list.map(get)); }).then(go);
+    }
+    // Убрать с устройства код программы. Тексты сур, звук и прогресс не трогаем. После перезагрузки приложение сохранит код заново
+    function twHeal(sw) {
+      return caches.keys().then(function (ks) {
+        return Promise.all(ks.filter(function (k) { return k.indexOf("tanwin-core-") === 0; }).map(function (k) {
+          return caches.open(k).then(function (c) { return c.keys().then(function (rs) {
+            return Promise.all(rs.filter(function (r) { return /(\/|\.html|\.js|\.css)$/.test(new URL(r.url).pathname); }).map(function (r) { return c.delete(r); }));
+          }); });
+        }));
+      }).then(function () { return sw.getRegistration(); }).then(function (r) { return r && r.unregister(); });
     }
     // Не дошёл один из файлов (слабая связь): один раз пробуем ещё раз сами, пришедшие файлы браузер возьмёт из своей памяти.
     // Не вышло снова: сразу надпись. Отметка о повторе живёт 30 секунд, поэтому страница не перезагружается по кругу
@@ -148,7 +164,7 @@
   <link rel="modulepreload" href="js/version.js">
   <link rel="modulepreload" href="js/views/home.js">
   <link rel="modulepreload" href="js/wake.js">
-  <meta name="tw-lesson" content="js/diagram.js js/exercises.js js/kino/art.js js/kino/cards.js js/kino/engine.js js/kino/lessons.js js/kino/letters.js js/kino/start.js js/lesson.js js/syllables.js">
+  <meta name="tw-lesson" content="js/diagram.js js/exercises.js js/kino/art.js js/kino/cards.js js/kino/engine.js js/kino/lessons.js js/kino/letters.js js/kino/start.js js/lesson.js js/options.js js/syllables.js">
   <!--/PRELOAD-->
   <script type="module" src="js/app.js" onerror="twRetry()"></script>
 </body>

@@ -7,7 +7,7 @@ const when = (t) => new Date(t).toLocaleTimeString("ru-RU", { hour: "2-digit", m
 
 function statusText(c) {
   if (c.status === "sync") return "Сохраняется…";
-  if (c.status === "error") return "Нет связи с облаком. Прогресс сохранится, когда появится интернет.";
+  if (c.status === "error") return "Нет связи с облаком. Прогресс сохранится, когда появится интернет";
   return c.okAt ? "Сохранено в " + when(c.okAt) : "Сохраняется после каждого урока";
 }
 
@@ -22,11 +22,11 @@ export function cloudRow() {
     const now = c.link ? [c.link.kod, c.link.go, c.link.fail].join() : "";
     if (now && now === shown) return; // число уже на экране: не перерисовываем под пальцем
     shown = now;
-    if (inTelegram) row("Прогресс сохраняется в Telegram", statusText(c) + ". Он не потеряется, даже если очистить Telegram или сменить телефон.");
-    else if (c.linked) row("Telegram привязан", statusText(c) + ". Привяжите этот же Telegram на других своих устройствах: прогресс везде будет один.",
+    if (inTelegram) row("Прогресс сохраняется в Telegram", statusText(c).replace(/[^…]$/, "$&.") + " Он не потеряется, даже если очистить Telegram или сменить телефон.");
+    else if (c.linked) row("Telegram привязан", statusText(c).replace(/[^…]$/, "$&.") + " Привяжите этот же Telegram на других своих устройствах: прогресс везде будет один.",
       h("button.btn.ghost", { type: "button", onclick: unlink }, "Отвязать"));
     else if (c.link) box.replaceChildren(linkCard(c.link));
-    else row("Привязать Telegram", "Один прогресс на всех ваших устройствах и в Telegram. Он не потеряется, даже если сменить телефон.",
+    else row("Привязать Telegram", "Один прогресс на всех ваших устройствах и в Telegram. Он не потеряется, даже если сменить телефон. Прогресс и имя хранятся в облаке TanWin.",
       h("button.btn.secondary", { type: "button", onclick: () => { cloud.linkStart(); box.querySelector(".link-card")?.scrollIntoView({ block: "nearest" }); } }, icon("repeat", { size: 18 }), "Привязать"));
   };
   // Число стоит на экране, пока бот не ответил: и после возвращения из Telegram, и после ухода на другой экран (3.5.3).

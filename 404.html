@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Страница не найдена | TanWin</title>
+  <meta name="description" content="Такой страницы на сайте TanWin нет.">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="TanWin">
+  <meta property="og:title" content="Страница не найдена | TanWin">
+  <meta property="og:description" content="Такой страницы на сайте TanWin нет.">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:image" content="https://tanwin.xasi88.ru/icons/og-3.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#6b3ff0">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/hafs.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/" data-app><svg class="logo" viewBox="60 56 408 408" width="36" height="36" aria-hidden="true"><path d="M256 70L297.4 150.4L383.2 122.8L355.6 208.6L436 250L355.6 291.4L383.2 377.2L297.4 349.6L256 430L214.6 349.6L128.8 377.2L156.4 291.4L76 250L156.4 208.6L128.8 122.8L214.6 150.4Z" fill="#130a30" stroke="#130a30" stroke-width="16" stroke-linejoin="round" transform="translate(14 16)"/><path d="M256 70L297.4 150.4L383.2 122.8L355.6 208.6L436 250L355.6 291.4L383.2 377.2L297.4 349.6L256 430L214.6 349.6L128.8 377.2L156.4 291.4L76 250L156.4 208.6L128.8 122.8L214.6 150.4Z" fill="#fad12b" stroke="#130a30" stroke-width="16" stroke-linejoin="round"/><path d="M256 212C234 196 202 190 176 193V299C202 296 234 302 256 318Z" fill="#fff8f2" stroke="#130a30" stroke-width="12" stroke-linejoin="round"/><path d="M256 212C278 196 310 190 336 193V299C310 296 278 302 256 318Z" fill="#c8f53a" stroke="#130a30" stroke-width="12" stroke-linejoin="round"/><path d="M195 226C211 225 227 229 240 236M195 254C211 253 227 257 240 264M317 226C301 225 285 229 272 236M317 254C301 253 285 257 272 264" fill="none" stroke="#130a30" stroke-width="8" stroke-linecap="round"/></svg><span>TanWin</span></a>
+    <a class="btn small" href="/" data-app>Открыть приложение</a>
+  </header>
+  <main>
+    <article>
+      <h1>Такой страницы нет</h1>
+      <p class="lead">Возможно, ссылка старая или в адресе опечатка.</p>
+      <section class="card cta"><h2>Откройте TanWin</h2><p>Уроки и весь Коран на месте.</p><a class="btn" href="/" data-app>Открыть приложение</a></section>
+      <div class="row"><a class="mini" href="/alfavit/"><span>Арабский алфавит</span></a><a class="mini" href="/tajvid/"><span>Правила чтения и таджвид</span></a></div>
+    </article>
+  </main>
+  <footer class="foot">
+    <p><a href="/" data-app>TanWin</a>: бесплатное приложение для тех, кто учится читать Коран: от первой буквы до чтения сур по правилам таджвида.</p>
+    <p><a href="/kak-nauchitsya-chitat-koran/">Как научиться читать Коран</a> · <a href="/alfavit/">Арабский алфавит</a> · <a href="/tajvid/">Правила чтения и таджвид</a> · <a href="/" data-app>Открыть приложение</a> · <a href="/privacy/">Конфиденциальность</a></p>
+  </footer>
+  <script>
+(function () {
+  var a = new Audio(), tick = 0, hint = 0;
+  // запись не дошла: говорим об этом, а не молчим
+  function fail(e) {
+    if (e && e.name === "AbortError") return; // нажали следующую кнопку, прежняя запись прервана
+    var n = document.getElementById("snd-note");
+    if (!n) { n = document.createElement("p"); n.id = "snd-note"; n.className = "snd-note"; n.setAttribute("role", "status"); document.body.appendChild(n); }
+    n.textContent = "Звук не загружается. Проверьте интернет. Не помогло? Включите или выключите VPN.";
+    clearTimeout(hint); hint = setTimeout(function () { n.remove(); }, 6000);
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-play]");
+    if (b) {
+      var nx = b.getAttribute("data-next"); // два слова подряд: хамза разделённого мадда в следующем слове
+      var from = +b.getAttribute("data-from") || 0, to = +b.getAttribute("data-to") || 0; // кусок аята, мс
+      clearInterval(tick);
+      if (to) tick = setInterval(function () { if (a.currentTime * 1000 >= to) { a.pause(); clearInterval(tick); } }, 20);
+      a.onended = nx ? function () { a.onended = null; a.src = nx; a.play().catch(fail); } : null;
+      a.src = b.getAttribute("data-play") + (from ? "#t=" + (from / 1000).toFixed(2) : ""); a.play().catch(fail);
+    }
+    if (e.target.closest("[data-app]")) {
+      if (window.ym) ym(113307386, "reachGoal", "page_to_app", { "Страница": location.pathname });
+      if (window.posthog) posthog.capture("page_to_app", { "Страница": location.pathname });
+    }
+  });
+  var off = false;
+  try { off = JSON.parse(localStorage.getItem("tanwin.v2")).settings.analytics === false; } catch (e) {}
+  if (off || location.hostname !== "tanwin.xasi88.ru") return; // пробная ссылка и компьютер разработчика в счёт не идут
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="gu mu yu bu ku init Qu Zu Wu Vu Yu el Gu ec zu lc uc cc hc dc vc capture getExtension Ju fu mc calculateEventProperties gc register register_once register_for_session unregister unregister_for_session wc Uu yc getFeatureFlag getFeatureFlagPayload getFeatureFlagResult getAllFeatureFlags isFeatureEnabled reloadFeatureFlags updateFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys onActiveMatchingSurveysChanged renderSurvey displaySurvey cancelPendingSurvey canRenderSurvey canRenderSurveyAsync kc identify setPersonProperties unsetPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset Sc shutdown setIdentity clearIdentity get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException addExceptionStep captureLog startExceptionAutocapture stopExceptionAutocapture loadToolbar get_property getSessionProperty bc rc createPersonProfile setInternalOrTestUser Cu xu opt_in_capturing opt_out_capturing $u has_opted_in_capturing has_opted_out_capturing get_explicit_consent_status is_capturing clear_opt_in_out_capturing nc debug il Os getPageViewId captureTraceFeedback captureTraceMetric Nu".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init("phc_CQYBVNzcuaRm2FYrLhC5uH8dpK9FHvUdFNxme3oLVNqe", { api_host: "https://eu.i.posthog.com", defaults: "2026-05-30", person_profiles: "identified_only", autocapture: false, capture_pageview: false, capture_pageleave: false, disable_session_recording: true, disable_surveys: true, capture_dead_clicks: false, persistence: "localStorage" });
+  posthog.capture("$pageview", { title: document.title });
+  if (!113307386) return;
+  window.ym = window.ym || function () { (ym.a = ym.a || []).push(arguments); }; ym.l = Date.now();
+  var s = document.createElement("script"); s.async = true; s.src = "https://mc.yandex.ru/metrika/tag.js"; document.head.appendChild(s);
+  ym(113307386, "init", { clickmap: true, trackLinks: true, accurateTrackBounce: true, webvisor: false });
+})();
+</script>
+</body>
+</html>

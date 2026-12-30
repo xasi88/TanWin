@@ -284,6 +284,23 @@ export const dayGoal = () => state.profile.goalLessons || 1;
 /** Сколько уроков, проверок и тренировок пройдено сегодня. */
 export const todayDone = () => state.sessions[today()] || 0;
 
+/** Цель дня d выполнена: день идёт в серию, один раз. */
+function keepStreak(d) {
+  const s = state.streak;
+  if (s.last === d) return false;
+  s.cur = s.last && dayDiff(s.last, d) === 1 ? s.cur + 1 : 1;
+  s.last = d;
+  s.best = Math.max(s.best, s.cur);
+  return true;
+}
+/** Меняет цель дня. Снизили до того, что сегодня уже пройдено: день сразу идёт в серию (до 3.8.0 она назавтра обрывалась). */
+export function setDayGoal(n) {
+  pull();
+  state.profile.goalLessons = n;
+  if (todayDone() >= n) keepStreak(today());
+  save();
+}
+
 /** Урок, проверка или тренировка пройдены до конца: добавляет опыт и засчитывает занятие в цель дня. Возвращает события (цель дня выполнена, новый уровень). */
 export function addXp(n) {
   pull();
@@ -296,13 +313,7 @@ export function addXp(n) {
   state.sessions[d] = before + 1;
   if (before < dayGoal() && state.sessions[d] >= dayGoal()) {
     ev.push("goal");
-    const s = state.streak;
-    if (s.last !== d) {
-      s.cur = s.last && dayDiff(s.last, d) === 1 ? s.cur + 1 : 1;
-      s.last = d;
-      s.best = Math.max(s.best, s.cur);
-      ev.push("streak");
-    }
+    if (keepStreak(d)) ev.push("streak");
   }
   if (levelInfo().n > lvl) ev.push("level");
   save();
@@ -384,6 +395,13 @@ export function srsSeen(key, ok) {
   }
   it.last = now;
   state.srs[key] = it;
+  save();
+}
+/** Темы, закрытые проверкой этапа: в «Повторение» приходят по пять в день, начиная с послезавтра. Уже знакомые темы не трогаем. */
+export function srsPlan(keys) {
+  pull();
+  const now = Date.now();
+  keys.filter((k) => !state.srs[k]).forEach((k, i) => { state.srs[k] = { box: 0, due: dayStart(now, 2 + Math.floor(i / 5)), ok: 0, bad: 0 }; });
   save();
 }
 export const srsDue = (now = Date.now()) => Object.entries(state.srs).filter(([, v]) => v.due <= now).map(([k]) => k);

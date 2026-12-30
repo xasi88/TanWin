@@ -1,11 +1,11 @@
 // Урок-сура: знакомство → слушаем с подсветкой → находим правила → читаем сами за чтецом.
-import { h, ar, icon, tr, rich, playBtn, plural, sample } from "../ui.js";
+import { h, ar, icon, tr, rich, playBtn, plural, sample, toast } from "../ui.js";
 import { g } from "../speech.js";
 import { loadSurah, loadSurahs, wordKey } from "../data.js";
 import { RULES, LEGEND, rulesIn, plain } from "../rules.js";
 import { playAyah, playWord, stop, canRecord, startRecording, stopRecording, cancelRecording, playUrl } from "../audio.js";
 import { store } from "../store.js";
-import { surahUnlocked, setLastOpen } from "../path.js";
+import { surahUnlocked, setLastOpen, learnedRules } from "../path.js";
 import { playLesson } from "../lesson.js";
 import { canSpot } from "../exercises.js";
 import { renderVerses, surahPlayer, arNum, BISMILLAH, legendModal } from "./quran.js";
@@ -24,7 +24,7 @@ const ABOUT = {
   106: "Сура о племени курайш и милостях, дарованных ему.",
   105: "Рассказ о войске со слоном, шедшем на Каабу.",
   107: "Сура о тех, кто отказывает в малой помощи и небрежен в молитве.",
-  109: "Сура о чистоте веры: «У вас есть ваша религия, а у меня - моя!»",
+  109: "Сура о чистоте веры: «У вас есть ваша религия, а у меня моя!»",
   102: "Предостережение о страсти к приумножению.",
   101: "Сура о Дне, который потрясёт людей.",
   104: "Предостережение хулителю и клеветнику.",
@@ -53,7 +53,7 @@ const ABOUT = {
   78: "О Великой вести, о Воскрешении.",
 };
 
-function introStep(n, meta, data) {
+function introStep(n, meta, data, rules) {
   return { t: "custom", render: () => h("div.card.surah-intro", null,
     h("div.si-ar", null, ar(meta.ar)),
     h("h1", null, `Сура ${meta.ru}`),
@@ -61,7 +61,7 @@ function introStep(n, meta, data) {
     ABOUT[n] ? h("p", null, ABOUT[n]) : null,
     h("div.si-plan", null,
       h("div", null, icon("ear", { size: 20 }), h("span", null, "Послушаем суру с подсветкой слов")),
-      h("div", null, icon("target", { size: 20 }), h("span", null, "Найдём правила таджвида в её аятах")),
+      rules ? h("div", null, icon("target", { size: 20 }), h("span", null, "Найдём знакомые правила в её аятах")) : null,
       h("div", null, icon("mic", { size: 20 }), h("span", null, "Прочитаем каждый аят вслух за чтецом"))),
     h("button.link", { type: "button", onclick: legendModal }, icon("palette", { size: 16 }), " Цвета таджвида")) };
 }
@@ -95,7 +95,7 @@ function readAlongStep(n, meta, data) {
       const mic = h("button.btn.secondary", { type: "button", disabled: !canRecord() }, icon("mic", { size: 18 }), "Записать себя");
       const mine = h("button.btn.ghost.hidden", { type: "button", onclick: () => myUrl && playUrl(myUrl, { id: "mine" }) }, icon("play", { size: 18 }), "Мой голос");
       mic.addEventListener("click", async () => {
-        if (!recOn) { try { stop(); if (!await startRecording({ onCancel: () => { recOn = false; mic.classList.remove("rec"); mic.lastChild.textContent = "Записать себя"; } })) return; recOn = true; mic.classList.add("rec"); mic.lastChild.textContent = "Стоп"; } catch { mic.lastChild.textContent = "Нет доступа к микрофону"; } }
+        if (!recOn) { try { stop(); if (!await startRecording({ onCancel: () => { recOn = false; mic.classList.remove("rec"); mic.lastChild.textContent = "Записать себя"; } })) return; recOn = true; mic.classList.add("rec"); mic.lastChild.textContent = "Стоп"; } catch { mic.lastChild.textContent = "Нет доступа к микрофону"; toast("Нет доступа к микрофону. Разрешите его в настройках браузера.", 5000); } }
         else { const r = await stopRecording(); recOn = false; mic.classList.remove("rec"); mic.lastChild.textContent = "Записать ещё"; if (r) { myUrl = r.url; mine.classList.remove("hidden"); } }
       });
       const next = h("button.btn.primary.wide", { type: "button" }, a < data.v.length ? `${g("Прочитал", "Прочитала", "Прочитал(а)")}, к аяту ${a + 1}` : `${g("Прочитал", "Прочитала", "Прочитал(а)")} всю суру`, icon("right", { size: 18 }));
@@ -114,17 +114,23 @@ function readAlongStep(n, meta, data) {
   } };
 }
 
+/**
+ * О каких правилах спросить в уроке суры: они в ней встречаются и уже пройдены в уроках. До 3.8.0 после урока 8.7 сура спрашивала
+ * и о незнакомых (аудит 2026-12-30). Мадд при остановке («p») всегда в последнем слове: находить нечего. Сверяет tools/audit/guess-check.mjs
+ */
+export function surahRules(data) {
+  const present = new Set(data.v.flatMap((v) => v[0].flatMap((w) => rulesIn(w)))), known = learnedRules();
+  return ["n", "q", "g", "f", "i", "d", "D", "o", "u", "l", "w", "x", "F", "h"].filter((c) => known.has(c) && present.has(c) && canSpot(data, c));
+}
+
 export async function SurahLesson(n) {
   const root = h("div.lesson-root");
   if (!surahUnlocked(n)) { go(`/read/${n}`); return root; }
   setLastOpen({ t: "surah", n });
   const [list, data] = await Promise.all([loadSurahs(), loadSurah(n)]);
   const meta = list[n - 1];
-  // правила, встречающиеся в суре (для упражнений «найди правило»)
-  const present = new Set(data.v.flatMap((v) => v[0].flatMap((w) => rulesIn(w))));
-  const learnable = ["n", "q", "g", "f", "i", "d", "D", "o", "u", "p", "l", "w", "x", "F", "h"].filter((c) => present.has(c) && canSpot(data, c));
-  const codes = sample(learnable, Math.min(3, learnable.length));
-  const steps = [introStep(n, meta, data), listenStep(n, meta, data), ...codes.map((c) => ({ t: "ex", k: "ruleSpot", n: 1, code: c, surah: n })), readAlongStep(n, meta, data)];
+  const codes = sample(surahRules(data), 3);
+  const steps = [introStep(n, meta, data, codes.length), listenStep(n, meta, data), ...codes.map((c) => ({ t: "ex", k: "ruleSpot", n: 1, code: c, surah: n })), readAlongStep(n, meta, data)];
   playLesson(root, {
     id: n, title: meta.ru, steps, isSurah: true,
     onExit: (res) => { go("/"); if (res) setTimeout(() => celebrate(res.events), 400); },

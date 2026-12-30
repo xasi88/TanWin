@@ -5,6 +5,7 @@
 import { store } from "./store.js";
 import { ROOT } from "./env.js";
 import { h, icon, toast } from "./ui.js";
+import { you } from "./speech.js";
 
 export const ALL = 114;
 const MB = 1.8; // все 76 сур сжатыми, замер 2026-12-30
@@ -74,10 +75,10 @@ export function quranRow() {
     if (!run) await missing().catch(() => {});
     const full = have >= ALL;
     btn.hidden = full || !!run || !can();
-    sub.textContent = full ? "Весь Коран на устройстве: 114 сур с цветами и переводом. Читать можно без интернета"
+    sub.textContent = you(full ? "Весь Коран на устройстве: 114 сур с цветами и переводом. Читать можно без интернета"
       : run ? `Сохраняю суры: ${have} из ${ALL}…`
       : !can() ? "Приложение ещё сохраняется на устройство. Загляните сюда чуть позже"
-      : `На устройстве ${have} из ${ALL} сур. Остальные, до ${String(MB).replace(".", ",")}\u00a0МБ, ${navigator.connection?.saveData ? "скачайте кнопкой: у вас включена экономия трафика" : "приложение скачает само, пока есть интернет"}`;
+      : `На устройстве ${have} из ${ALL} сур. Остальные, до ${String(MB).replace(".", ",")}\u00a0МБ, ${navigator.connection?.saveData ? "скачайте кнопкой: у вас включена экономия трафика" : "приложение скачает само, пока есть интернет"}`);
   };
   btn.addEventListener("click", async () => {
     const p = saveQuran();

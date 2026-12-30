@@ -30,6 +30,10 @@ export async function loadBank() {
     const first = cs[0]?.b || "";
     return { i, d, a, n, L, li: LEVEL_ORDER.indexOf(L), tr, f, cur: !!cur, stop: end && waqfTr({ d, tr }) !== tr ? waqfTr({ d, tr }) : null, len: cs.length, first, firstL: byChar[first]?.id || null, skel: cs.map((c) => c.b).join("") };
   });
+  // 146 слов записаны дважды (в исходнике у них разный вид танвина): в упражнениях одна запись, лучше та, что не из конца аята.
+  // Вторая остаётся в банке: по её ключу помнятся «Трудные слова»
+  const main = new Map();
+  for (const w of BANK) { const x = main.get(w.d); if (x && (!x.stop || w.stop)) w.twin = true; else { if (x) x.twin = true; main.set(w.d, w); } }
   BANK.byText = new Map(BANK.map((w) => [w.d, w]));
   BANK.byKey = new Map(BANK.map((w) => [w.a, w]));
   const [pairs, rare] = await Promise.all([json("data/pairs.json"), json("data/rare.json")]);
@@ -52,7 +56,7 @@ export const bank = () => BANK;
  */
 export function words({ level = "full", exact = false, need = "", avoid = "", maxLen = 7, minLen = 2, startsWith = null, filter = null } = {}) {
   const li = LEVEL_ORDER.indexOf(level);
-  return BANK.filter((w) =>
+  return BANK.filter((w) => !w.twin &&
     (exact ? w.li === li : w.li <= li) &&
     w.len <= maxLen && w.len >= minLen &&
     [...need].every((c) => w.f.includes(c)) &&

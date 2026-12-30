@@ -160,9 +160,9 @@ export function openShare(from = "Ещё") {
     file = typeof File === "function" ? new File([blob], name, { type: "image/png" }) : null;
     img.height = FORMATS[format].h; img.dataset.format = format; img.src = url;
     const canShare = !!(file && navigator.canShare?.({ files: [file] }));
-    acts.replaceChildren(
+    acts.replaceChildren(...[ // без filter вместо пустой кнопки на экране стояло бы слово «null»
       canShare ? h("button.btn.primary", { type: "button", onclick: share }, "Поделиться") : null,
-      h("a.btn", { class: canShare ? "secondary" : "primary", href: url, download: name, onclick: () => how("Сохранить") }, icon("down", { size: 18 }), "Сохранить"));
+      h("a.btn", { class: canShare ? "secondary" : "primary", href: url, download: name, onclick: () => how("Сохранить") }, icon("down", { size: 18 }), "Сохранить")].filter(Boolean));
   }
   const toggle = total ? h("button.btn.ghost.small-btn.share-result", { type: "button", onclick: () => { withResult = !withResult; toggle.textContent = label(); paint(); } }) : null;
   const label = () => (withResult ? "Убрать мой результат" : "Показать мой результат");

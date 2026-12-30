@@ -63,7 +63,7 @@
       </section>
       <section>
         <h2>Слова Корана с этой буквы</h2>
-        <div class="words"><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/073_020_008.mp3"><span class="ar" lang="ar" dir="rtl">ثُلُثَىِ</span><small>сулусайи</small></button><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/026_141_002.mp3"><span class="ar" lang="ar" dir="rtl">ثَمُودُ</span><small>самууду</small></button><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/007_073_002.mp3"><span class="ar" lang="ar" dir="rtl">ثَمُودَ</span><small>самууда</small></button><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/003_145_013.mp3"><span class="ar" lang="ar" dir="rtl">ثَوَابَ</span><small>савааба</small></button></div>
+        <div class="words"><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/073_020_008.mp3"><span class="ar" lang="ar" dir="rtl">ثُلُثَىِ</span><small>сулусайи</small></button><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/002_041_015.mp3"><span class="ar" lang="ar" dir="rtl">ثَمَنًا</span><small>саманан</small></button><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/026_141_002.mp3"><span class="ar" lang="ar" dir="rtl">ثَمُودُ</span><small>самууду</small></button><button class="word" type="button" data-play="https://audio.qurancdn.com/wbw/007_073_002.mp3"><span class="ar" lang="ar" dir="rtl">ثَمُودَ</span><small>самууда</small></button></div>
         <p class="muted">Нажмите на слово, чтобы услышать чтеца.</p>
       </section>
       <section class="card cta">
@@ -84,7 +84,15 @@
   </footer>
   <script>
 (function () {
-  var a = new Audio(), tick = 0;
+  var a = new Audio(), tick = 0, hint = 0;
+  // запись не дошла: говорим об этом, а не молчим
+  function fail(e) {
+    if (e && e.name === "AbortError") return; // нажали следующую кнопку, прежняя запись прервана
+    var n = document.getElementById("snd-note");
+    if (!n) { n = document.createElement("p"); n.id = "snd-note"; n.className = "snd-note"; n.setAttribute("role", "status"); document.body.appendChild(n); }
+    n.textContent = "Звук не загружается. Проверьте интернет. Не помогло? Включите или выключите VPN.";
+    clearTimeout(hint); hint = setTimeout(function () { n.remove(); }, 6000);
+  }
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-play]");
     if (b) {
@@ -92,8 +100,8 @@
       var from = +b.getAttribute("data-from") || 0, to = +b.getAttribute("data-to") || 0; // кусок аята, мс
       clearInterval(tick);
       if (to) tick = setInterval(function () { if (a.currentTime * 1000 >= to) { a.pause(); clearInterval(tick); } }, 20);
-      a.onended = nx ? function () { a.onended = null; a.src = nx; a.play().catch(function () {}); } : null;
-      a.src = b.getAttribute("data-play") + (from ? "#t=" + (from / 1000).toFixed(2) : ""); a.play().catch(function () {});
+      a.onended = nx ? function () { a.onended = null; a.src = nx; a.play().catch(fail); } : null;
+      a.src = b.getAttribute("data-play") + (from ? "#t=" + (from / 1000).toFixed(2) : ""); a.play().catch(fail);
     }
     if (e.target.closest("[data-app]")) {
       if (window.ym) ym(113307386, "reachGoal", "page_to_app", { "Страница": location.pathname });
@@ -102,7 +110,7 @@
   });
   var off = false;
   try { off = JSON.parse(localStorage.getItem("tanwin.v2")).settings.analytics === false; } catch (e) {}
-  if (off || /^(localhost|127\.)/.test(location.hostname)) return;
+  if (off || location.hostname !== "tanwin.xasi88.ru") return; // пробная ссылка и компьютер разработчика в счёт не идут
   !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="gu mu yu bu ku init Qu Zu Wu Vu Yu el Gu ec zu lc uc cc hc dc vc capture getExtension Ju fu mc calculateEventProperties gc register register_once register_for_session unregister unregister_for_session wc Uu yc getFeatureFlag getFeatureFlagPayload getFeatureFlagResult getAllFeatureFlags isFeatureEnabled reloadFeatureFlags updateFlags updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures on onFeatureFlags onSurveysLoaded onSessionId getSurveys getActiveMatchingSurveys onActiveMatchingSurveysChanged renderSurvey displaySurvey cancelPendingSurvey canRenderSurvey canRenderSurveyAsync kc identify setPersonProperties unsetPersonProperties group resetGroups setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags reset Sc shutdown setIdentity clearIdentity get_distinct_id getGroups get_session_id get_session_replay_url alias set_config startSessionRecording stopSessionRecording sessionRecordingStarted captureException addExceptionStep captureLog startExceptionAutocapture stopExceptionAutocapture loadToolbar get_property getSessionProperty bc rc createPersonProfile setInternalOrTestUser Cu xu opt_in_capturing opt_out_capturing $u has_opted_in_capturing has_opted_out_capturing get_explicit_consent_status is_capturing clear_opt_in_out_capturing nc debug il Os getPageViewId captureTraceFeedback captureTraceMetric Nu".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
   posthog.init("phc_CQYBVNzcuaRm2FYrLhC5uH8dpK9FHvUdFNxme3oLVNqe", { api_host: "https://eu.i.posthog.com", defaults: "2026-05-30", person_profiles: "identified_only", autocapture: false, capture_pageview: false, capture_pageleave: false, disable_session_recording: true, disable_surveys: true, capture_dead_clicks: false, persistence: "localStorage" });
   posthog.capture("$pageview", { title: document.title });

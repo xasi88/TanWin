@@ -1,5 +1,5 @@
 // Service worker TanWin: офлайн-режим. Список файлов и версия обновляются командой: node tools/build.mjs
-const VERSION = "e0d399d896";
+const VERSION = "dc4a80469c";
 const CORE = `tanwin-core-${VERSION}`;
 const AUDIO = "tanwin-audio";
 const SOUND = "tanwin-sound"; // звук этапов, скачанный заранее (js/sound.js): сам не удаляется
@@ -207,6 +207,7 @@ const FILES = [
   "js/letters.js",
   "js/link-code.js",
   "js/merge.js",
+  "js/options.js",
   "js/parts.js",
   "js/path.js",
   "js/posthog-loader.js",
@@ -323,6 +324,35 @@ const SURAHS = {
   "data/q/077.json": "43da81feaa",
 };
 /*END-SURAHS*/
+// Суммы файлов программы, в том же порядке, что в FILES: по ним видно, что пришёл именно файл этой версии (grab).
+/*SUMS*/
+const SUMS = [
+  "2c27c1b1b6", "c3348eec80", "ccc002e456", "804bae64c5", "cea2cef52f", "7c26d1e595", "8a41f25072", "40029a35f9", "99b65a10b9", "9a170eba14",
+  "e4550715e7", "ae99a52173", "337d7a1a26", "a7e3b5aedf", "762aff0977", "d62141e427", "d41a0825ff", "5e8c148548", "adf0e50d22", "9aeed82594",
+  "168365a204", "a3c3414fd1", "d773aa93da", "e3be494ffd", "8893d7c4aa", "39687a6436", "02dbde61fd", "a3e1f51f5f", "a9c465b578", "e159158a98",
+  "0da84662db", "c7b2a761b6", "df5f3522e5", "0a0b54d627", "3ce2ddf459", "1ba7106fc5", "56e7ee4161", "50ce2408c1", "5f6e515136", "55fdf65cea",
+  "a88645733f", "0746c02639", "b54e161164", "843cb046c7", "4bbb394548", "d480b69449", "aa1b401989", "04c822cfc4", "ee2a742cde", "6ade8e8360",
+  "7daec2aa57", "518771fbfc", "3b2c6b6691", "6870cf33ac", "0d20a01ab6", "d6bd46bc20", "8c3e6202ae", "5f34bb2c20", "74e78f8dd3", "3864b7f486",
+  "1e0311ea32", "8ca6ad5201", "a12f2cb01f", "a3553f47ba", "49765eb35f", "70bdebb66f", "64ffda5922", "cd93ce0805", "841146b960", "3ad91cd085",
+  "d561ca9a2e", "aa9f368a6c", "43279fe7d8", "b5df46da27", "7971875718", "9a4b002f9b", "d4a5fd6519", "63b03e6e4f", "8bcc28cefe", "f061536da0",
+  "d481f9db9c", "7111455260", "247b8b81fe", "0c7bd1284d", "4fd1cd553b", "992c6a23ad", "91bfe2ce76", "6dbdab98d2", "777ebb3eea", "65324639a7",
+  "031f93e9a2", "18a186213e", "9c4677f2e6", "61fed86f9f", "c67da78d5b", "47ca3e1e7a", "365e876ea8", "ed1e7591bc", "5513deb9b0", "a8cda05300",
+  "583298008d", "b29c9750bd", "8e75709142", "2b17d39228", "3596f4bf2e", "6dc450c391", "6c68311f30", "372b29355e", "bfdd96c93b", "4032928a3b",
+  "693e4abbef", "7daa6f16af", "9e5a534a17", "89941f2f5e", "bef36b53e3", "0df9b76963", "d0c0db3feb", "97708da258", "08bd1e73c5", "ca74f5eb34",
+  "85cbefbc55", "98b66b398a", "6fef02b1f2", "27a0d181d0", "330ab85d53", "b33bd0a381", "4dae41f1a0", "55918f085f", "3233d5ecde", "0c42143ee1",
+  "54ece1ddea", "ac4b089552", "39fb903b8a", "eab96c7d59", "6f1ea7fea6", "1a8fc4199f", "1840706a1b", "d414e6c813", "7b630734df", "c35842790f",
+  "a9302a4613", "86f5b05fd4", "5714804ddb", "db53587912", "b42dc3e1c1", "f526cd1fd6", "6ec7927597", "5f8784ae74", "b125ff918e", "8f1512f481",
+  "a5ec22acc0", "6b8ebb6f44", "1f52e13350", "f024a149ab", "f347da1e10", "ccff360fbf", "156e410073", "eef4856f26", "85e77fcf59", "6bef9f6579",
+  "b8518d0aa2", "7021029bfa", "d3d7e851e0", "ee508d863d", "3cba6d95dd", "713aa7cf23", "316c982724", "da853db024", "0205f0cf8c", "6683e5e037",
+  "6852b1be93", "2c27c1b1b6", "138023a198", "a55a464c7c", "db56b5a7d1", "88cce494d6", "8d97de4827", "633f1762cd", "5b23779b9a", "0791bba08f",
+  "fdddfcc8bd", "c49efa8293", "5ccab1c3f7", "549e170027", "5083510150", "cf3c324563", "9845bf379b", "1f646f46f6", "343e9c6d81", "37192fa0dd",
+  "4d6ccd9298", "b3ce84b3db", "2d3edaf9a3", "54b9ce0c52", "5d7d5f9d93", "a7bf535868", "c2235503a0", "0a63c983e7", "0fb0ed5fd6", "47ea082a65",
+  "eb86885418", "19cddcf045", "57dce3c4ed", "d4cd0930fa", "10c7d9c6af", "4af42c6757", "6910c2e088", "168a96c874", "ec48b73d75", "1e8139b71b",
+  "d458bf213a", "509f2313b8", "2ed4e3f5a8", "8ab3ea5fad", "e983baa812", "0a64ce14dc", "2ff834e4ce", "2edc39b5f0", "c38d4553ff", "820f5d6859",
+  "631d96000b", "62f1599bbd", "ea60235f22", "824562ef41", "1b8cac58e4", "06f0ebeee2", "6c6f541702", "e913d4e944", "189090aeba", "a6b856800c",
+  "cbfd89bfd4", "4bf2b2d811",
+];
+/*END-SUMS*/
 const AUDIO_HOSTS = ["audio.qurancdn.com", "everyayah.com", "verses.quran.com", "mirrors.quranicaudio.com"];
 const WORDS_HOST = "audio.qurancdn.com"; // записи слов: сохраняются сами при первом прослушивании
 const WORDS_LIMIT = 150 * 1024 * 1024; // предел для них. Суры, скачанные кнопкой, в предел не входят и не удаляются
@@ -330,12 +360,25 @@ const WORDS_LIMIT = 150 * 1024 * 1024; // предел для них. Суры, 
 // На компьютере разработчика код всегда берётся из сети: иначе правки не видны, пока не пересобран список файлов.
 const DEV = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname);
 
+// Сумма файла: та же, что посчитал tools/build.mjs (SUMS для программы, SURAHS для остальных сур). Нечем посчитать: null.
+const sumOf = (f) => SURAHS[f] || SUMS[FILES.indexOf(f)];
+const digest = async (res) => {
+  const sum = await crypto.subtle.digest("SHA-1", await res.clone().arrayBuffer()).catch(() => null);
+  return sum && [...new Uint8Array(sum)].map((x) => x.toString(16).padStart(2, "0")).join("");
+};
+const same = async (f, res) => !!(await digest(res))?.startsWith(sumOf(f));
+
 // Файл для кэша версии: до трёх попыток, на плохой связи один сорвавшийся запрос не должен отменять всю установку.
+// Сразу после выкладки сеть доставки может отдать новый sw.js и ещё старый файл программы. Смесь двух версий не открывается вовсе,
+// поэтому сверяем сумму каждого файла (3.8.0, аудит 2026-12-30). Повтор просит файл с меткой версии: её у сети доставки в запасе нет.
+// Файл так и не тот: новая версия не ставится и попробует позже, а старая работает дальше, целиком.
 async function grab(c, f) {
   for (let i = 0; ; i++) {
     try {
-      const r = await fetch(new Request(f, { cache: "reload" })); // с сервера, а не из HTTP-кэша браузера (иначе новая версия могла получить, например, старый шрифт)
+      const r = await fetch(new Request(i ? `${f}?v=${VERSION}-${i}` : f, { cache: "reload" })); // с сервера, а не из HTTP-кэша браузера (иначе новая версия могла получить, например, старый шрифт)
       if (!r.ok) throw new Error(r.status + " " + f);
+      const sum = DEV ? null : await digest(r); // на компьютере разработчика файлы меняются без сборки
+      if (sum && !sum.startsWith(sumOf(f))) throw new Error("старый файл " + f);
       return await c.put(f, r);
     } catch (err) {
       if (i >= 2) throw err;
@@ -381,10 +424,6 @@ async function keepFonts(c) {
 // сура не открывалась). Текст не изменился: переносим копию без скачивания. Изменился: качаем заново. Не скачался: новая версия
 // не ставится и попробует позже, а старая работает дальше, целиком. Суры, которые прошлая попытка уже успела скачать, второй раз
 // не качаем (3.5.0: сур на устройстве теперь все 114).
-const same = async (f, res) => {
-  const sum = await crypto.subtle.digest("SHA-1", await res.clone().arrayBuffer()).catch(() => null);
-  return !!sum && [...new Uint8Array(sum)].map((x) => x.toString(16).padStart(2, "0")).join("").startsWith(SURAHS[f]);
-};
 async function keepSurahs(c) {
   const mine = new Map();
   for (const k of await caches.keys()) {
@@ -430,7 +469,21 @@ function trimWords() {
     }
   })().catch(() => {}).finally(() => { trimming = null; });
 }
-self.addEventListener("message", (e) => { if (e.data?.type === "SKIP_WAITING") self.skipWaiting(); });
+// Включить новую версию. Открыто второе окно TanWin, и в нём идёт урок: ждём, иначе урок начался бы сначала (3.8.0, аудит 2026-12-30).
+// Окно ответит само (js/app.js). Не ответило за секунду: оно старой версии или спит, ждать его незачем.
+const busy = (w) => new Promise((ok) => {
+  const ch = new MessageChannel(), t = setTimeout(() => ok(false), 1000);
+  ch.port1.onmessage = (e) => { clearTimeout(t); ok(!!e.data?.busy); };
+  w.postMessage({ type: "BUSY?" }, [ch.port2]);
+});
+self.addEventListener("message", (e) => {
+  if (e.data?.type !== "SKIP_WAITING") return;
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const held = (await Promise.all(wins.filter((w) => w.id !== e.source?.id).map(busy))).some(Boolean);
+    if (held) e.source?.postMessage({ type: "HELD" }); else await self.skipWaiting();
+  })());
+});
 
 // Ответ 206 из закэшированного файла (нужно Safari для <audio>)
 async function rangeResponse(req, res) {

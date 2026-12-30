@@ -2,7 +2,7 @@
 import { h, ar, icon, plural, shuffle, rich } from "../ui.js";
 import { store, srsDue, lessonDone, hardWords } from "../store.js";
 import { bank } from "../data.js";
-import { learnedLevel, allOpen } from "../path.js";
+import { learnedLevel, allOpen, learnedRules } from "../path.js";
 import { lessonById } from "../course.js";
 import { playLesson } from "../lesson.js";
 import { stepForKey } from "../exercises.js";
@@ -37,8 +37,8 @@ const DRILLS = [
   { id: "fluency", tone: "peach", icon: "book", title: "Беглое чтение", text: "Слова Корана вашего уровня", need: "6.1", steps: () => [{ t: "read", level: learnedLevel() || "fatha", n: 12 }] },
   { id: "listen", tone: "sky", icon: "vol", title: "Слова на слух", text: "Узнайте слово по чтецу", need: "6.1", steps: () => [{ t: "ex", k: "listenWord", n: 10, level: learnedLevel() || "fatha" }] },
   { id: "voice", tone: "pink", icon: "mic", title: "Мой голос", text: "Запишите себя и сравните с чтецом", need: "6.1", steps: () => Array.from({ length: 3 }, () => ({ t: "speak", level: learnedLevel() || "fatha" })) },
-  { id: "tajweed", tone: "violet", icon: "palette", title: "Найди правило", text: "Правила таджвида в аятах", need: "10.4", steps: () => [
-    ...["f", "i", "d", "D", "g", "q", "n", "o", "u"].filter(() => Math.random() < 0.7).slice(0, 6).map((c) => ({ t: "ex", k: "ruleSpot", n: 1, code: c })),
+  { id: "tajweed", tone: "violet", icon: "palette", title: "Найдите правило", text: "Правила таджвида в аятах", need: "10.4", steps: () => [
+    ...["f", "i", "d", "D", "g", "q", "n", "o", "u"].filter((c) => learnedRules().has(c) && Math.random() < 0.7).slice(0, 6).map((c) => ({ t: "ex", k: "ruleSpot", n: 1, code: c })),
     { t: "ex", k: "nunRule", n: 4 }] },
   { id: "madd", tone: "yellow", icon: "slow", title: "Сколько тянуть?", text: "Мадды: 2, 4-5, 6", need: "11.5", steps: () => [{ t: "ex", k: "maddCount", n: 10 }] },
 ];

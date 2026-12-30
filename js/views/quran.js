@@ -183,7 +183,7 @@ function wordPop(s, a, wi, data, meta, page) {
     page ? h("button.btn.ghost", { type: "button", onclick: () => addMark(s, a, page) }, icon("bookmark", { size: 18 }), `Закладка на аят ${a}`) : null,
     codes.length ? h("div.wp-rules", null, h("div.label", null, "Правила в этом слове"),
       ...codes.map((c) => h("div.lg-row", null, h("span.lg-sw", { style: { background: `var(--r-${c})` } }), h("div", null, h("b", null, RULES[c].name), h("small.muted", null, rich(RULES[c].text)))))) : h("p.muted.small", null, "Особых правил таджвида в слове нет, читается по огласовкам."),
-    h("p.muted.small", null, "Транскрипция дана для отдельно прочитанного слова. В слитном чтении начало и конец слова могут звучать иначе (см. правила).")), { cls: "sheet" });
+    h("p.muted.small", null, "Транскрипция дана для отдельно прочитанного слова. В слитном чтении начало и конец слова могут звучать иначе (см. правила).")), { cls: "sheet", name: `Слово: ${t}` });
 }
 
 // ---------- Отображение аятов ----------
@@ -891,6 +891,8 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   const fillMenu = () => {
     const st = store.get().settings, lv = hifzLevel(), view = kind === "page" ? "page" : readView();
     fillInfo();
+    const at = [...tiles.children].indexOf(document.activeElement); // плитки рисуются заново: фокус остаётся на той же
+    if (at >= 0) queueMicrotask(() => (quietNow() ? scroller : tiles.children[at])?.focus({ preventScroll: true }));
     tiles.replaceChildren(...[
       tile("left", "Назад в «Мой Коран»", () => close()),
       listening ? tile("stop", "Остановить чтеца", () => stop(), true, { fill: true, sw: 1 }, "fm-go")
@@ -927,6 +929,8 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   // Карточка слова, чтец по номеру аята, колесо страниц и автопрокрутка сами панели не открывают.
   const reveal = () => { if (root.isConnected) fillMenu(); root.classList.remove("quiet"); };
   const hide = () => root.classList.add("quiet");
+  const quietNow = () => root.classList.contains("quiet");
+  root.addEventListener("focusin", (e) => { if (quietNow() && e.target.matches(":focus-visible") && (head.contains(e.target) || bar.contains(e.target))) reveal(); }); // фокус пришёл на скрытую панель: показываем её
   if (withMenu) fillMenu(); // высота меню нужна до первого перехода к аяту
 
   // нажатие на текст показывает или прячет панели; на номер аята: чтец читает с него
@@ -1066,6 +1070,9 @@ function readSession(list, { kind, parts, juz = 0, page = 0, start = null, mark 
   const keys = (e) => {
     if (e.key === "Escape" && overlay()) { escAt = Date.now(); return; }
     if (e.target.closest?.("input, .size-pop") || document.querySelector("#modal-root .modal-wrap:not(.out)")) return;
+    // с текста Tab или Enter открывает меню и встаёт на его первую плитку; Esc в меню возвращает к тексту (3.8.0: раньше фокус уходил в невидимые плитки)
+    if ((e.key === "Tab" && !e.shiftKey || e.key === "Enter") && quietNow() && (e.target === scroller || e.target === document.body)) { e.preventDefault(); reveal(); tiles.querySelector("button")?.focus({ preventScroll: true }); return; }
+    if (e.key === "Escape" && !quietNow() && document.activeElement?.matches(":focus-visible") && head.contains(document.activeElement)) { hide(); scroller.focus({ preventScroll: true }); return; }
     if (e.key === " ") { if (e.target.closest?.("button")) return; e.preventDefault(); setRunning(!running); } // на кнопке пробел и так её нажимает
     else if (e.key === "+" || e.key === "=") setSpeed(1);
     else if (e.key === "-") setSpeed(-1);

@@ -362,7 +362,16 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
     else if (st.t === "film") screens.push({ type: "film", st }); // кино-режим (ветка kino): объяснение фильмом, js/kino
     else screens.push({ type: st.t, st });
   }
-  if (!screens.length) { root.replaceChildren(h("div.card", null, h("p", null, "Не удалось подготовить упражнения. Проверьте подключение к интернету."))); return; }
+  // вопросов нет. Банк слов на месте: всё уже повторено (вернулись «Назад» к законченным «Трудным словам»). Банка нет: не дошёл
+  if (!screens.length) {
+    const none = !!bank();
+    root.replaceChildren(h("div.page", null, h("div.card", null,
+      h("h2", null, none ? "Здесь всё повторено" : "Упражнения не загрузились"),
+      h("p", null, none ? "Вы уже справились с этими заданиями. Новые появятся, когда понадобится повторение." : "Проверьте интернет и попробуйте ещё раз. Не помогло? Включите или выключите VPN."),
+      h("div.row.gap.wrap", null, none ? null : h("button.btn.primary", { type: "button", onclick: () => location.reload() }, "Попробовать ещё раз"),
+        h("button.btn", { type: "button", class: none ? "primary" : "ghost", onclick: () => onExit(null) }, id ? "На «Путь»" : "К «Практике»")))));
+    return;
+  }
 
   const total0 = screens.filter((s) => s.type === "q").length;
   let idx = 0, firstTryOk = 0, answered = 0, xp = 0, combo = 0, bestCombo = 0;
@@ -402,7 +411,7 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
     return h("p.tutor-note.guide", null, icon("info", { size: 16 }), h("span", null, mixed(t)));
   };
 
-  const bar = h("div.lp-bar-fill");
+  const bar = h("div.lp-bar-fill"), barBox = h("div.lp-bar", { role: "progressbar", "aria-label": "Пройдено в уроке", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": "0" }, bar);
   const xpEl = h("span.lp-xp", null, icon("nur", { size: 16, fill: true, sw: 1 }), h("b", null, "0"));
   const comboEl = h("span.lp-combo");
   const exitBtn = h("button.icon-btn", { type: "button", "aria-label": "Выйти из урока" }, icon("close"));
@@ -433,7 +442,8 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
     else sure().then((yes) => { if (yes) { free(); history.back(); } });
     return true;
   });
-  const stage = h("div.lp-stage");
+  const stage = h("div.lp-stage", { tabindex: "-1" });
+  const said = h("p.sr-only", { role: "status" }); // ответ словами: его читает вслух программа чтения с экрана
   stage.addEventListener("kf:beat", (e) => mark(e.detail));
   const sheet = h("div.lp-sheet");
   // первый урок (или проверку) сразу после знакомства можно не проходить: «Пропустить» ведёт на главную, уроки при этом не открываются.
@@ -442,12 +452,12 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
   try { fromWelcome = !!sessionStorage.getItem("tanwin.fromWelcome"); sessionStorage.removeItem("tanwin.fromWelcome"); } catch {}
   const homeBtn = fromWelcome ? skipBtn(() => leave(null), { cls: "lp-home", label: isTest ? "Пропустить проверку и перейти на главную" : "Пропустить урок и перейти на главную" }) : null;
   const shell = h("div.lesson", { class: [isTest ? "test" : "", kino ? "kino" : ""].join(" ") },
-    h("header.lp-top", null, exitBtn, h("div.lp-bar", null, bar), comboEl, homeBtn || xpEl, sizeButton()),
-    stage, sheet);
+    h("header.lp-top", null, exitBtn, barBox, comboEl, homeBtn || xpEl, sizeButton()),
+    stage, sheet, said);
   root.replaceChildren(shell);
 
   const gain = (n) => { xp += n; xpEl.querySelector("b").textContent = xp; xpEl.classList.remove("pop"); void xpEl.offsetWidth; xpEl.classList.add("pop"); };
-  const progress = () => { bar.style.width = Math.min(100, (idx / screens.length) * 100) + "%"; };
+  const progress = () => { const pct = Math.min(100, (idx / screens.length) * 100); bar.style.width = pct + "%"; barBox.setAttribute("aria-valuenow", Math.round(pct)); };
 
   // клавиатура (компьютер)
   const onKey = (e) => {
@@ -467,29 +477,35 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
   };
 
   function go() {
+    if (Date.now() - waiting < 6000) return;
     stop();
     cancelRecording();
     sheet.classList.remove("show", "ok", "bad");
     sheet.replaceChildren();
+    said.textContent = "";
     idx++;
     progress();
+    stage.focus({ preventScroll: true }); // кнопки прошлого экрана нет: без этого клавиатура и программа чтения начинали бы страницу сначала
     if (idx >= screens.length) return finish();
     const half = voice.halfway(idx, screens.length);
     if (half) toast(half, 2800);
     show();
   }
 
+  // Карточка ещё готовится (слова идут по медленной сети): второе нажатие «Далее» её не пропускает. Через 6 с пропускает:
+  // тогда сеть, скорее всего, не ответит вовсе, и запирать человека нельзя (3.8.0, аудит 2026-12-30)
+  let waiting = 0;
   async function show() {
-    const s = screens[idx];
+    const s = screens[idx], until = (p) => { const t = waiting = Date.now(); return Promise.resolve(p).finally(() => { if (waiting === t) waiting = 0; }); };
     stage.scrollTop = 0;
     stage.classList.remove("enter"); void stage.offsetWidth; stage.classList.add("enter");
     if (s.type === "q") { delete shell.dataset.tone; return showQ(s); }
     // фильм ведёт себя сам: свои кнопки «Назад», «Ещё раз», «Дальше»; без слова учителя сверху
     if (s.type === "film") { stage.replaceChildren(h("div.lp-content.film", null, s.st.film({ done: () => go() }))); return; }
     if (kino && s.type === "letterIntro") { stage.replaceChildren(h("div.lp-content.film", null, letterFilm(s.st.id, { done: () => go(), more: (id) => { stop(); modal(letterCard(id), { cls: "wide" }); } }))); return; }
-    if (kino && s.type === "card") { const f = await cardFilm(s.st, { renderCard, done: () => go() }); if (screens[idx] === s) stage.replaceChildren(h("div.lp-content.film", null, f)); return; }
+    if (kino && s.type === "card") { const f = await until(cardFilm(s.st, { renderCard, done: () => go() })); if (screens[idx] === s) stage.replaceChildren(h("div.lp-content.film", null, f)); return; }
     let body;
-    if (s.type === "card") body = await renderCard(s.st);
+    if (s.type === "card") body = await until(renderCard(s.st));
     else if (s.type === "letter") body = letterCard(s.st.id, { mini: s.st.mini });
     else if (s.type === "letterIntro") body = letterIntro(s.st.id, { more: (id) => { stop(); modal(letterCard(id), { cls: "wide" }); } });
     else if (s.type === "forms") body = letterForms(s.st.id);
@@ -499,7 +515,8 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
     else if (s.type === "rule") body = ruleCard(s.st.code);
     else if (s.type === "read") body = readStep(s.st, { addXp: gain, done: () => go() });
     else if (s.type === "speak") body = speakStep(s.st, { addXp: gain, done: () => go() });
-    else if (s.type === "custom") body = await s.st.render({ addXp: gain, done: () => go() });
+    else if (s.type === "custom") body = await until(s.st.render({ addXp: gain, done: () => go() }));
+    if (screens[idx] !== s) return; // пока готовилась, ушли дальше
     const needsNext = !["read", "speak"].includes(s.type) && !(s.type === "custom" && s.st.selfNext);
     const skip = s.type === "speak" ? h("div.step-skip", null, skipBtn(() => go(), { label: "Пропустить запись голоса" })) : null;
     stage.replaceChildren(h("div.lp-content", null, skip, idx === 0 ? tutorNote() : null, guideNote(s), body, needsNext ? h("div.lp-actions", null, nextBtn(idx === 0 ? "Начнём" : "Далее")) : null));
@@ -556,6 +573,8 @@ export async function playLesson(root, { id, title, steps, isTest = false, onExi
           q.word?.stop ? h("p.sheet-stop", null, stopNote(q.word)) : null,
           q.after ? h("div.sheet-after", null, q.after()) : null,
           h("button.btn.primary.wide", { type: "button", onclick: () => { sfx.tap(); go(); } }, ok ? "Далее" : "Понятно", icon("right", { size: 18 }))));
+      said.textContent = you(ok ? "Верно." : `Неверно.${correctOpt?.label ? ` Правильный ответ: ${correctOpt.label}.` : ""}${q.explain ? " " + q.explain.replace(/\*\*|[{}]/g, "") : ""}`);
+      sheet.querySelector(".btn.primary").focus({ preventScroll: true });
       progress();
     };
     if (q.custom) content.append(q.custom({ answer: (ok) => answer(ok) }));

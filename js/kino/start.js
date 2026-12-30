@@ -8,7 +8,7 @@ import { film } from "./engine.js";
 import { sticker, badge, arSticker } from "./art.js";
 
 // шаги пути, как в прологе; третье число: последний этап курса, который входит в шаг
-const STEPS = [["ب", "Буквы", 2], ["ـبـ", "Формы букв", 3], ["بَ", "Огласовки", 4], ["بَـ", "Слоги", 5], ["قُلۡ", "Слова", 7], ["ٱ", "Аяты", 8], ["نْ", "Таджвид", 13], ["۞", "Суры", 14]];
+const STEPS = [["ب", "Буквы", 2], ["ـبـ", "Формы букв", 3], ["بَ", "Огласовки", 4], ["بَـ", "Слоги", 5], ["قُلۡ", "Слова", 7], ["ٱ", "Аяты", 8], ["نۡ", "Таджвид", 13], ["۞", "Суры", 14]];
 const clean = (t) => t.replace(/[؀-ۿـ]+/g, "").replace(/\s+/g, " ").trim(); // арабский знак в названии урока без арабского шрифта не нужен
 
 /** Что откроется после проверки testId: { unit, next, nextText }. */
@@ -71,18 +71,20 @@ export function startFilm({ testId, onDone }) {
     ],
   };
 
+  // перед самой первой проверкой (2.9) более простой нет: обещаем только первый урок (аудит 2026-12-30)
+  const lessons = UNITS.flatMap((u) => u.lessons), easier = lessons.slice(0, lessons.findIndex((l) => l.id === testId)).some((l) => l.test);
   const calm = {
     tone: "pink",
     build(layer) {
       const easy = sticker([icon("target", { size: 28, sw: 2.2 }), h("b", null, "Проверка попроще")], { tone: "lime", cls: "st-opt k-hide", tilt: -3 });
       const first = sticker([icon("path", { size: 28, sw: 2.2 }), h("b", null, "Первый урок")], { tone: "sky", cls: "st-opt k-hide", tilt: 3 });
       const ok = badge("Это нормально", { tone: "yellow", tilt: -4, cls: "k-hide" });
-      layer.append(h("div.st-calm", null, ok, h("div.st-opts", null, easy, first)));
+      layer.append(h("div.st-calm", null, ok, h("div.st-opts", null, easier ? easy : null, first)));
       return { easy, first, ok };
     },
     beats: [
-      { say: "Не получится с первого раза? Не страшно. Мы предложим проверку попроще или первый урок.",
-        run: (r, fx) => { fx.pop(r.ok, { rot: -20, to: -4 }); fx.rise(r.easy, { delay: 250 }); fx.rise(r.first, { delay: 420 }); fx.sound(sfx.pop, 250); fx.sound(sfx.pop, 420); } },
+      { say: `Не получится с первого раза? Не страшно. ${easier ? "Мы предложим проверку попроще или первый урок." : "Начнём с первого урока."}`,
+        run: (r, fx) => { fx.pop(r.ok, { rot: -20, to: -4 }); if (easier) fx.rise(r.easy, { delay: 250 }); fx.rise(r.first, { delay: 420 }); fx.sound(sfx.pop, 250); fx.sound(sfx.pop, 420); } },
     ],
   };
 
